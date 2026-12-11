@@ -5,6 +5,8 @@ import type { ArchetypeId } from './tower-manifest';
 export interface ArchetypeInfo {
   id: ArchetypeId;
   name: string;
+  /** Short text badge so the archetype never relies on colour alone. */
+  code: string;
   description: string;
   rooms: number;
   features: string[];
@@ -13,6 +15,7 @@ export interface ArchetypeInfo {
 export const ARCHETYPE_INFO: Record<ArchetypeId, ArchetypeInfo> = {
   lobby: {
     id: 'lobby',
+    code: 'LB',
     name: 'Grand Lobby',
     description: 'Double-height arrival hall with mezzanine and lobby bar.',
     rooms: 0,
@@ -20,6 +23,7 @@ export const ARCHETYPE_INFO: Record<ArchetypeId, ArchetypeInfo> = {
   },
   meeting: {
     id: 'meeting',
+    code: 'MT',
     name: 'Meeting & Ballroom',
     description: 'Conference rooms and column-free ballroom with pre-function lobby.',
     rooms: 0,
@@ -27,6 +31,7 @@ export const ARCHETYPE_INFO: Record<ArchetypeId, ArchetypeInfo> = {
   },
   amenity: {
     id: 'amenity',
+    code: 'AM',
     name: 'Pool, Spa & Fitness',
     description: 'Amenities deck with pool, spa treatment rooms and fitness hall.',
     rooms: 0,
@@ -34,6 +39,7 @@ export const ARCHETYPE_INFO: Record<ArchetypeId, ArchetypeInfo> = {
   },
   standardGuest: {
     id: 'standardGuest',
+    code: 'GR',
     name: 'Standard Guest Rooms',
     description: 'Double-loaded corridor with 16 keys per floor around a central core.',
     rooms: 16,
@@ -41,6 +47,7 @@ export const ARCHETYPE_INFO: Record<ArchetypeId, ArchetypeInfo> = {
   },
   club: {
     id: 'club',
+    code: 'CL',
     name: 'Executive Club Floors',
     description: 'Club-level keys with a shared lounge on each floor.',
     rooms: 12,
@@ -48,6 +55,7 @@ export const ARCHETYPE_INFO: Record<ArchetypeId, ArchetypeInfo> = {
   },
   mechanical: {
     id: 'mechanical',
+    code: 'MX',
     name: 'Mechanical / Transfer',
     description: 'Plant level with air handling, water storage and structural transfer.',
     rooms: 0,
@@ -55,6 +63,7 @@ export const ARCHETYPE_INFO: Record<ArchetypeId, ArchetypeInfo> = {
   },
   suite: {
     id: 'suite',
+    code: 'SU',
     name: 'Signature Suites',
     description: 'Large suites with living rooms, dining and wraparound terraces.',
     rooms: 6,
@@ -62,6 +71,7 @@ export const ARCHETYPE_INFO: Record<ArchetypeId, ArchetypeInfo> = {
   },
   rooftop: {
     id: 'rooftop',
+    code: 'RF',
     name: 'Rooftop Skyline Lounge',
     description: 'Open-air skyline lounge with bar, kitchen and crown parapet.',
     rooms: 0,

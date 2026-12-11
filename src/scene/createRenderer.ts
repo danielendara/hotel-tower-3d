@@ -22,7 +22,8 @@ export function cappedDevicePixelRatio(): number {
 }
 
 export interface RendererContext {
-  renderer: THREE.WebGLRenderer;
+  /** The live renderer. Replaced by `rebuild()`, so always read it through the context. */
+  readonly renderer: THREE.WebGLRenderer;
   scene: THREE.Scene;
   applySize: (width: number, height: number) => void;
   getPixelRatio: () => number;
@@ -32,19 +33,40 @@ export interface RendererContext {
   getLighting: () => Lighting;
   getRenderCount: () => number;
   resetRenderCount: () => number;
+  /** While paused, `render()` is a no-op (WebGL context lost). */
+  setPaused: (paused: boolean) => void;
+  isPaused: () => boolean;
+  /**
+   * Context loss, step 1: dispose every GPU resource the old renderer tracks
+   * (scene geometry/materials, shadow maps, the renderer itself) while the
+   * context is still lost, so the deletes are no-ops and no stale listener or
+   * handle survives into the restored context. Safe to call more than once.
+   */
+  releaseGpu: () => void;
+  /**
+   * Context loss, step 2: create a fresh renderer on the same canvas, re-applying
+   * every setting. Throws if the context is unusable. The scene (CPU-side
+   * geometry, materials, lights) is kept; its GPU resources are re-uploaded
+   * lazily by the new renderer.
+   */
+  rebuild: () => void;
 }
 
 export function createRenderer(canvas: HTMLCanvasElement): RendererContext {
-  const renderer = new THREE.WebGLRenderer({
-    canvas,
-    antialias: true,
-    alpha: false,
-    powerPreference: 'high-performance',
-  });
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.setClearColor(SKY_BOTTOM.getHex(), 1);
+  function makeRenderer(): THREE.WebGLRenderer {
+    const r = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      alpha: false,
+      powerPreference: 'high-performance',
+    });
+    r.outputColorSpace = THREE.SRGBColorSpace;
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.setClearColor(SKY_BOTTOM.getHex(), 1);
+    return r;
+  }
+  let renderer = makeRenderer();
 
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(SKY_BOTTOM.getHex(), 180, 2800);
@@ -86,13 +108,16 @@ export function createRenderer(canvas: HTMLCanvasElement): RendererContext {
   }
 
   let renderCount = 0;
+  let paused = false;
   let lastPixelRatio = cappedDevicePixelRatio();
+  let lastSize: { w: number; h: number } | null = null;
 
   function applySize(width: number, height: number): void {
     const pr = cappedDevicePixelRatio();
     lastPixelRatio = pr;
     renderer.setPixelRatio(pr);
     renderer.setSize(width, height, false);
+    lastSize = { w: width, h: height };
   }
 
   function getPixelRatio(): number {
@@ -110,13 +135,48 @@ export function createRenderer(canvas: HTMLCanvasElement): RendererContext {
   }
 
   function render(camera: THREE.Camera): void {
+    if (paused) return;
     renderCount += 1;
     renderer.render(scene, camera);
   }
 
+  let released = false;
+  function releaseGpu(): void {
+    if (released) return;
+    released = true;
+    scene.traverse((o) => {
+      const obj = o as THREE.Mesh;
+      obj.geometry?.dispose();
+      const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : [];
+      for (const m of mats) m.dispose();
+      if (o instanceof THREE.InstancedMesh) o.dispose();
+      const light = o as THREE.Light;
+      light.shadow?.dispose();
+    });
+    // Also removes the old renderer's canvas listeners.
+    renderer.dispose();
+  }
+
+  function rebuild(): void {
+    releaseGpu();
+    released = false;
+    renderer = makeRenderer();
+    if (renderer.getContext().isContextLost()) throw new Error('WebGL context is still lost');
+    setLighting(lighting); // clear colour + fog live on the renderer/scene, re-apply
+    if (lastSize) applySize(lastSize.w, lastSize.h);
+  }
+
   return {
-    renderer,
+    get renderer() {
+      return renderer;
+    },
     scene,
+    setPaused: (p: boolean) => {
+      paused = p;
+    },
+    isPaused: () => paused,
+    releaseGpu,
+    rebuild,
     applySize,
     getPixelRatio,
     refreshPixelRatio,

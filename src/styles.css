@@ -4,6 +4,24 @@
   box-sizing: border-box;
 }
 
+/* Visible keyboard focus on every interactive control (canvas has its own ring below). */
+:focus-visible {
+  outline: 3px solid #1d4ed8;
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
 html,
 body {
   margin: 0;
@@ -48,7 +66,7 @@ body {
 .site-subtitle {
   margin: 0.25rem 0 0;
   font-size: 0.8125rem;
-  opacity: 0.75;
+  color: #2b394a;
 }
 
 .main {
@@ -341,13 +359,101 @@ body {
   line-height: 1.5;
 }
 
+.gl-status {
+  position: absolute;
+  z-index: 5;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 16px);
+  margin: 0;
+  padding: 6px 12px;
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: center;
+  color: #ffffff;
+  background: #1a2430;
+  border: 2px solid #c98f3d;
+  border-radius: 8px;
+  pointer-events: none;
+}
+
+.fallback-notice {
+  margin: 1rem 1rem 0;
+  padding: 10px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  color: #ffffff;
+  background: #1a2430;
+  border: 2px solid #c98f3d;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.fallback-notice p {
+  margin: 0;
+  flex: 1 1 220px;
+}
+
+.fallback-notice button {
+  min-height: 44px;
+  padding: 8px 14px;
+  color: #1a2430;
+  background: #ffffff;
+  border: 1px solid #ffffff;
+  border-radius: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+#label-leaders {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.leader-line {
+  stroke: #1a2430;
+  stroke-width: 1.5;
+}
+
+.leader-dot {
+  fill: #1a2430;
+  stroke: #ffffff;
+  stroke-width: 1.5;
+}
+
+/* Text archetype code beside every colour swatch / chip: colour is never the only cue. */
+.code-badge {
+  display: inline-block;
+  min-width: 2.2em;
+  margin-right: 6px;
+  padding: 0 4px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  letter-spacing: 0.04em;
+  text-align: center;
+  color: #1a2430;
+  background: #ffffff;
+  border: 1.5px solid #1a2430;
+  border-radius: 4px;
+}
+
 #drawer-toggle {
   display: none;
   width: 100%;
   margin-bottom: 10px;
 }
 
-/* Mobile: compact collapsible bottom drawer, collapsed by default in Overview. */
+/* Mobile: bottom sheet, collapsed by default in Overview. The body height is the
+   only thing that animates; JS sets the same target as an explicit max-height so
+   camera framing can use the final geometry. */
 @media (max-width: 767px) {
   #hud {
     left: 8px;
@@ -355,25 +461,69 @@ body {
     top: auto;
     bottom: 8px;
     width: auto;
-    max-height: 46dvh;
-    padding: 10px 12px;
+    max-height: none;
+    overflow: hidden;
+    padding: 8px 12px;
   }
 
   #drawer-toggle {
     display: block;
+    margin: 0;
+  }
+
+  #hud-body {
+    max-height: calc(46dvh - 74px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transition:
+      max-height 0.25s ease,
+      visibility 0s linear 0s;
+  }
+
+  /* Side padding keeps focus rings from being clipped by the scroller. */
+  #hud-body {
+    margin-inline: -4px;
+    padding-inline: 4px;
+  }
+
+  #hud-body > :first-child {
+    margin-top: 10px;
+  }
+
+  #hud #hud-body > section:last-child {
+    margin-bottom: 6px;
   }
 
   #hud.collapsed #hud-body {
-    display: none;
-  }
-
-  #hud.collapsed {
-    max-height: none;
+    max-height: 0;
+    visibility: hidden;
+    transition:
+      max-height 0.25s ease,
+      visibility 0s linear 0.25s;
   }
 
   .band-chip,
   .room-label {
     font-size: 11px;
     padding: 1px 6px;
+  }
+}
+
+/* Touch targets: every HUD button and range slider is at least 44x44 CSS px. */
+@media (max-width: 767px), (pointer: coarse) {
+  #hud button,
+  #hud input[type='range'] {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
   }
 }
