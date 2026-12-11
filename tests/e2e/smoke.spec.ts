@@ -180,7 +180,9 @@ test.describe('Phase 1 smoke', () => {
       expectLayoutStable(baseline, await readLayout(page));
       await expectTowerInFrame(page);
 
-      await canvas.click();
+      // Focus without clicking: since Phase 2 a canvas click isolates the
+      // floor under the cursor, which would (by design) leave overview mode.
+      await canvas.focus();
       for (let i = 0; i < 6; i += 1) {
         await page.keyboard.press('Shift+Equal');
       }

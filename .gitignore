@@ -3,9 +3,14 @@
 node_modules/
 dist/
 .amplify/
+dist-ssr/
+*.local
+coverage/
 test-results/
 playwright-report/
 blob-report/
 playwright/.cache/
 *.log
+*.png
+!tests/**/*.png
 .DS_Store

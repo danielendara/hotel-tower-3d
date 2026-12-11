@@ -24,6 +24,24 @@ interface TowerFitLimits {
   current?: number;
 }
 
+interface TowerViewState {
+  mode: 'overview' | 'exploded' | 'floorIsolate';
+  explodeT: number;
+  selectedFloor: number | null;
+}
+
+interface TowerDebug {
+  getState: () => TowerViewState;
+  getRenderCount: () => number;
+  getStats: () => { calls: number; triangles: number; pixelRatio: number };
+  getDisplayed: () => { explodeT: number; slide: number };
+  readCenterPixels: () => number;
+  glNoError: () => boolean;
+  selectFloor: (level: number) => void;
+  setExplode: (t: number) => void;
+  esc: () => void;
+}
+
 interface Window {
   __towerStats?: () => TowerStats;
   __towerZoomLimits?: () => TowerFitLimits & { current: number };
@@ -37,4 +55,7 @@ interface Window {
     cameraY: number;
   };
   __towerNdcExtents?: () => TowerNdcExtents;
+  __towerCutawayNdc?: () => TowerNdcExtents | null;
+  __towerCutawayScreenRect?: () => { x: number; y: number; width: number; height: number } | null;
+  __tower?: TowerDebug;
 }

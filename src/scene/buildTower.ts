@@ -228,9 +228,15 @@ export function buildTower(): TowerBuildResult {
       new THREE.BoxGeometry(w * 0.98, floor.heightM * 0.22, d * 0.98),
       mechMat,
     );
+    band.name = `mech-band-L${level}`;
     band.position.set(0, baseY + floor.heightM * 0.5, 0);
     root.add(band);
   }
+
+  // Crown + parapet lip grouped so the explode rig can ride them with the roof band.
+  const crownGroup = new THREE.Group();
+  crownGroup.name = 'crown';
+  root.add(crownGroup);
 
   const crownH = 1.35;
   const crown = new THREE.Mesh(
@@ -239,7 +245,7 @@ export function buildTower(): TowerBuildResult {
   );
   crown.position.set(0, totalHeight + crownH * 0.5, 0);
   crown.castShadow = true;
-  root.add(crown);
+  crownGroup.add(crown);
 
   const lipH = 0.5;
   const lipY = totalHeight + crownH + lipH * 0.5;
@@ -247,7 +253,7 @@ export function buildTower(): TowerBuildResult {
   const addLip = (w: number, h: number, d: number, x: number, y: number, z: number): void => {
     const lip = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lipMat);
     lip.position.set(x, y, z);
-    root.add(lip);
+    crownGroup.add(lip);
   };
   addLip(TOWER_WIDTH * 1.12, lipH, TOWER_DEPTH * 0.14, 0, lipY, TOWER_DEPTH * 0.53);
   addLip(TOWER_WIDTH * 1.12, lipH, TOWER_DEPTH * 0.14, 0, lipY, -TOWER_DEPTH * 0.53);
