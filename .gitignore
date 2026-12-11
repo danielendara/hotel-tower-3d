@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.amplify/
+dist-ssr/
+*.local
+.env*
+.secrets/
+coverage/
+test-results/
+playwright-report/
+playwright/.cache/
+*.png
+!tests/**/*.png
+.DS_Store

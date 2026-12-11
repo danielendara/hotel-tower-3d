@@ -1,0 +1,29 @@
+{
+  "name": "hotel-tower-3d",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Interactive 3D exploded-view architectural maquette of a theoretical 50-floor hotel tower",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "lint": "node scripts/lint.mjs",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "check:bundle": "node scripts/check-bundle.mjs",
+    "verify": "npm run typecheck && npm run lint && npm run test && npm run build && npm run check:bundle"
+  },
+  "dependencies": {
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.1",
+    "@types/node": "^22.9.0",
+    "@types/three": "^0.187.0",
+    "typescript": "~5.6.3",
+    "vite": "^6.0.3",
+    "vitest": "^2.1.8"
+  }
+}

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'"
+    />
+    <meta
+      name="description"
+      content="Interactive 3D exploded view of a theoretical 50-floor hotel tower. Orbit, explode the bands, and inspect any floor cutaway."
+    />
+    <title>Hotel Tower 3D — Theoretical 50-Floor Exploded View</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <main id="viewport">
+        <canvas id="scene" tabindex="0" aria-label="3D hotel tower. Focus, then use arrow keys to orbit and plus or minus to zoom."></canvas>
+        <div id="band-labels" aria-hidden="true"></div>
+        <section id="fallback" hidden>
+          <h1>Hotel Tower 3D</h1>
+          <p>
+            WebGL is unavailable in this browser, so the interactive 3D tower cannot start.
+            The theoretical 50-floor program is listed below.
+          </p>
+          <ol id="floor-list"></ol>
+        </section>
+      </main>
+      <aside id="hud" aria-label="Tower controls">
+        <button id="drawer-toggle" aria-expanded="true" aria-controls="hud-body">
+          <span aria-hidden="true">⋯</span> Tower controls
+        </button>
+        <div id="hud-body">
+          <h1>Hotel Tower 3D</h1>
+          <p class="tagline">Theoretical 50-floor maquette</p>
+
+          <section aria-label="View mode">
+            <div class="segmented" role="group" aria-label="View mode">
+              <button type="button" data-mode="overview" aria-pressed="true">Overview</button>
+              <button type="button" data-mode="exploded" aria-pressed="false">Exploded</button>
+            </div>
+          </section>
+
+          <section aria-label="Band explode">
+            <label for="explode">Band explode <span id="explode-value">0%</span></label>
+            <input id="explode" type="range" min="0" max="100" step="1" value="0" />
+          </section>
+
+          <section aria-label="Floor scrubber">
+            <label for="floor">Floor <span id="floor-value">L23</span></label>
+            <input id="floor" type="range" min="1" max="50" step="1" value="23" />
+          </section>
+
+          <section id="floor-info" aria-live="polite" aria-label="Selected floor details" hidden>
+            <h2 id="floor-title">Level 23</h2>
+            <p id="floor-meta"></p>
+            <ul id="floor-features"></ul>
+          </section>
+
+          <section aria-label="Bands">
+            <h2>Bands</h2>
+            <ul id="band-list"></ul>
+          </section>
+
+          <section aria-label="Camera">
+            <div class="row">
+              <button type="button" id="zoom-in">Zoom in (+)</button>
+              <button type="button" id="zoom-out">Zoom out (−)</button>
+              <button type="button" id="reset-view">Reset view</button>
+            </div>
+            <p class="hint">
+              Drag to orbit · scroll or pinch to zoom · click a floor to isolate it ·
+              arrow keys orbit when the canvas is focused · Esc steps back one mode.
+            </p>
+          </section>
+        </div>
+      </aside>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
