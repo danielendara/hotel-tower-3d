@@ -1,0 +1,11 @@
+.env*
+.secrets/
+node_modules/
+dist/
+.amplify/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+*.log
+.DS_Store
