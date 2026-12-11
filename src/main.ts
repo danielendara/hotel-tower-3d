@@ -4,7 +4,7 @@ import { createCameraRig } from './scene/createCamera';
 import { applyOrbitDistance, fitCameraToTower, type FitCameraResult } from './scene/fitCamera';
 import { boxCorners, boxFullyInNdc, ndcExtentsForBox } from './scene/boundsInView';
 import { createRenderer } from './scene/createRenderer';
-import { mountFallback } from './ui/fallback';
+import { enterStaticFallback } from './ui/fallback';
 import { attachKeyboardNav } from './ui/keyboard';
 import { ARCHETYPE_INFO } from './data/archetype-info';
 import { ALL_BANDS, TOWER_FLOORS } from './data/tower-manifest';
@@ -106,12 +106,19 @@ function boot(): void {
   const hasWebGL = !webglForcedOff && detectWebGL2();
 
   if (!hasWebGL) {
-    canvas.classList.add('is-hidden');
-    mountFallback(fallbackRoot);
+    enterStaticFallback(fallbackRoot, { viewRoot: container });
     return;
   }
 
-  const ctx = createRenderer(canvas);
+  let ctx: ReturnType<typeof createRenderer>;
+  try {
+    ctx = createRenderer(canvas);
+  } catch (err) {
+    // The offscreen probe passed but this canvas cannot get a context.
+    console.warn(err);
+    enterStaticFallback(fallbackRoot, { viewRoot: container });
+    return;
+  }
   const { root: tower, heightM, bounds } = buildTower();
   ctx.scene.add(tower);
 
@@ -1113,10 +1120,7 @@ function boot(): void {
       showFallback: () => {
         ctx.setPaused(true);
         cancelFrames();
-        canvas.classList.add('is-hidden');
-        if (bandLabels) bandLabels.hidden = true;
-        if (hud) hud.hidden = true;
-        mountFallback(fallbackRoot, { notice: CONTEXT_FALLBACK_MESSAGE });
+        enterStaticFallback(fallbackRoot, { notice: CONTEXT_FALLBACK_MESSAGE });
       },
       onPhase: setGlStatus,
     },

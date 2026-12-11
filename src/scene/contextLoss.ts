@@ -143,7 +143,8 @@ export function attachContextLoss(
       case 'REBUILD':
         try {
           hooks.rebuild();
-        } catch {
+        } catch (err) {
+          console.warn(err);
           send({ type: 'REBUILD_FAILED' });
           return;
         }

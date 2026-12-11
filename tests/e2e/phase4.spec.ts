@@ -759,6 +759,79 @@ test('the restore timeout cannot be shortened without ?debug (production keeps 5
   await expect(page.locator('#view-root')).toHaveAttribute('data-gl', 'running');
 });
 
+// ---------------------------------------------------------------- static fallback entries
+
+/** Shared assertions: the HUD is gone (not tabbable), the static view is clean and focused. */
+async function expectCleanFallback(page: Page): Promise<void> {
+  await expect(page.locator('.fallback-root')).toBeVisible();
+  await expect(page.locator('.poster-svg')).toBeVisible();
+  await expect(page.locator('.floor-list li')).toHaveCount(50);
+  await expect(page.locator('#floor-list-heading')).toHaveText('All 50 floors');
+  await expect(page.locator('#hud')).toBeHidden();
+  await expect(page.locator('#tower-canvas.is-hidden')).toBeAttached();
+  await expect(page.locator('#view-root')).toHaveAttribute('data-gl', 'fallback');
+  // Nothing in the HUD can take focus or be reached by touch.
+  const tabbableInHud = await page.evaluate(
+    () =>
+      Array.from(document.querySelectorAll<HTMLElement>('#hud button, #hud input')).filter(
+        (e) => e.getClientRects().length > 0,
+      ).length,
+  );
+  expect(tabbableInHud, 'tabbable #hud controls').toBe(0);
+  // No stray fixed UI (HUD, chips, plate) overlaps the static view.
+  const fb = await boxes(page, '.fallback-root');
+  const stray = await boxes(page, '#hud, .band-chip, #floor-info, #gl-status');
+  const visibleStray = await page.evaluate(() =>
+    Array.from(document.querySelectorAll<HTMLElement>('#hud, .band-chip, #floor-info, #gl-status')).filter(
+      (e) => e.getClientRects().length > 0,
+    ).length,
+  );
+  expect(visibleStray, 'visible 3D chrome in the fallback').toBe(0);
+  for (const b of stray) for (const f of fb) expect(hit(b, f)).toBe(false);
+  // Focus moved into the static view, onto a programmatic (not tab-order) target.
+  const focus = await page.evaluate(() => {
+    const a = document.activeElement as HTMLElement | null;
+    return {
+      inRoot: !!a && !!a.closest('.fallback-root'),
+      id: a?.id ?? '',
+      cls: a?.className ?? '',
+      tabindex: a?.getAttribute('tabindex') ?? null,
+    };
+  });
+  expect(focus.inRoot, `focus should be inside .fallback-root (got ${focus.id || focus.cls})`).toBe(true);
+  expect(focus.tabindex).toBe('-1');
+  const layoutNow = await layout(page);
+  expect(layoutNow.scrollH).toBeLessThanOrEqual(layoutNow.innerH + 1);
+}
+
+test('?nowebgl: clean static fallback, HUD hidden and not tabbable, focus on the floor list', async ({ page }) => {
+  await page.goto('/?nowebgl=1');
+  await page.waitForSelector('.fallback-root:not([hidden]) .poster-svg');
+  await expectCleanFallback(page);
+  await expect(page.locator('#floor-list-heading')).toBeFocused();
+  expect(await page.locator('.fallback-root').count()).toBe(1);
+});
+
+test('createRenderer failing only on #tower-canvas still lands in the static fallback, 0 pageerrors', async ({ page }) => {
+  // three.js logs the failure through console.error; that is expected here.
+  allowedErrors.set(page, /Error creating WebGL context|WebGLRenderer/i);
+  const pageErrors: string[] = [];
+  page.on('pageerror', (e) => pageErrors.push(String(e)));
+  // The offscreen probe canvas keeps its context; only #tower-canvas gets null.
+  await page.addInitScript(() => {
+    const orig = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args: unknown[]) {
+      if (this.id === 'tower-canvas') return null;
+      return (orig as (...a: unknown[]) => unknown).apply(this, args);
+    } as typeof HTMLCanvasElement.prototype.getContext;
+  });
+  await page.goto('/');
+  await page.waitForSelector('.fallback-root:not([hidden]) .poster-svg');
+  await expectCleanFallback(page);
+  await expect(page.locator('#floor-list-heading')).toBeFocused();
+  expect(pageErrors, 'uncaught page errors').toEqual([]);
+});
+
 // ---------------------------------------------------------------- public readiness
 
 test('public readiness: same-origin requests only, zero cookies, strict CSP, no inline code', async ({ page, context }, info) => {

@@ -67,3 +67,33 @@ export function mountFallback(root: HTMLElement, options: FallbackOptions = {}):
   `;
   root.querySelector('#fallback-reload')?.addEventListener('click', () => window.location.reload());
 }
+
+export interface StaticFallbackOptions extends FallbackOptions {
+  /** `data-gl` target (the view root) so tests and styles can see the phase. */
+  viewRoot?: HTMLElement | null;
+}
+
+/**
+ * The one way into the static view: startup without WebGL (`?nowebgl`, no
+ * WebGL2), a renderer that fails to create, and context-loss timeout or
+ * rebuild failure all land here. It hides every live-3D surface (canvas, band
+ * labels, GL status, the whole HUD so none of its controls stay tabbable),
+ * mounts the poster + floor list once (calling it again re-renders in place,
+ * never duplicates), and moves focus into the static view.
+ */
+export function enterStaticFallback(root: HTMLElement, options: StaticFallbackOptions = {}): void {
+  const doc = root.ownerDocument;
+  doc.getElementById('tower-canvas')?.classList.add('is-hidden');
+  for (const id of ['band-labels', 'gl-status', 'hud']) {
+    const el = doc.getElementById(id);
+    if (el) el.hidden = true;
+  }
+  if (options.viewRoot) options.viewRoot.dataset.gl = 'fallback';
+  mountFallback(root, options);
+  const target =
+    root.querySelector<HTMLElement>('.fallback-notice') ?? root.querySelector<HTMLElement>('#floor-list-heading');
+  if (target) {
+    target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+  }
+}
