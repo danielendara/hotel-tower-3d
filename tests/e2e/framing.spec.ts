@@ -82,8 +82,7 @@ test.describe('framing: cutaway stays in frame and clear of HUD', () => {
     });
   }
 
-  test('exploded: all 9 band labels visible and clear of HUD', async ({ page }) => {
-    await page.goto('/?debug=1#mode=exploded&explode=1');
+  test('exploded: all 9 band labels visible and clear of HUD', async ({ page }) => {    await page.goto('/?debug=1#mode=exploded&explode=1');
     await page.waitForFunction(() => window.__tower !== undefined);
     await settle(page);
 
@@ -113,6 +112,36 @@ test.describe('framing: cutaway stays in frame and clear of HUD', () => {
       );
       if (hud && hud.width > 0 && hud.height > 0) {
         expect(overlaps(box, hud), 'chip overlaps HUD').toBe(false);
+      }
+    }
+  });
+
+  test('labels never overlap each other (exploded + every checked floor)', async ({ page }) => {
+    const hashes = ['#mode=exploded&explode=1', ...FLOORS.map((n) => `#mode=floor&floor=${n}`)];
+    for (const hash of hashes) {
+      await page.goto(`/?debug=1${hash}`);
+      await page.waitForFunction(() => window.__tower !== undefined);
+      await settle(page);
+
+      const boxes = await page.locator('.band-chip:not([hidden])').evaluateAll((els) =>
+        els.map((el) => {
+          const r = el.getBoundingClientRect();
+          return { x: r.x, y: r.y, width: r.width, height: r.height };
+        }),
+      );
+      for (let i = 0; i < boxes.length; i += 1) {
+        const a = boxes[i];
+        if (!a) continue;
+        for (let j = i + 1; j < boxes.length; j += 1) {
+          const b = boxes[j];
+          if (!b) continue;
+          const ox = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+          const oy = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+          expect(
+            ox <= 1 || oy <= 1,
+            `chips overlap in ${hash}: [${a.x},${a.y},${a.width}x${a.height}] vs [${b.x},${b.y},${b.width}x${b.height}]`,
+          ).toBe(true);
+        }
       }
     }
   });

@@ -488,6 +488,29 @@ function boot(): void {
     const safe = safeViewport();
     const safeRight = safe.x + safe.w;
     const safeBottom = safe.y + safe.h;
+    const GAP = 4;
+    // Screen extent of the slid-out cutaway (floorIsolate only): labels
+    // prefer the side away from the plate so they do not sit on top of it.
+    let cutLeft = Infinity;
+    let cutRight = -Infinity;
+    if (show && state.mode === 'floorIsolate' && shell.floor >= 1) {
+      ctx.scene.updateMatrixWorld(true);
+      const corners = boxCorners(new THREE.Box3().setFromObject(shell.group));
+      for (const c of corners) {
+        v.copy(c).project(camera);
+        const px = (v.x * 0.5 + 0.5) * rect.width;
+        cutLeft = Math.min(cutLeft, px);
+        cutRight = Math.max(cutRight, px);
+      }
+    }
+    const cutCX = (cutLeft + cutRight) / 2;
+    interface PlacedChip {
+      chip: HTMLElement;
+      tx: number;
+      ty: number;
+      ch: number;
+    }
+    const placed: PlacedChip[] = [];
     for (const bandId of ALL_BANDS) {
       const chip = bandChips.get(bandId);
       if (!chip) continue;
@@ -500,20 +523,49 @@ function boot(): void {
         chip.hidden = true;
         continue;
       }
+      const ax = (v.x * 0.5 + 0.5) * rect.width;
+      const ay = (-v.y * 0.5 + 0.5) * rect.height;
+      // A chip whose anchor is outside the unobstructed viewport belongs to
+      // an off-screen band: hide it instead of edge-clamping it onto others.
+      if (ax < safe.x || ax > safeRight || ay < safe.y || ay > safeBottom) {
+        chip.hidden = true;
+        continue;
+      }
       chip.hidden = false;
       const cw = chip.offsetWidth || 150;
       const ch = chip.offsetHeight || 22;
-      const x = (v.x * 0.5 + 0.5) * rect.width;
-      const y = (-v.y * 0.5 + 0.5) * rect.height;
-      // Flip to the left of the anchor when the chip would overflow the safe area.
-      let tx = x + 10;
-      if (tx + cw > safeRight - 2) tx = x - 10 - cw;
+      let tx: number;
+      if (state.mode === 'floorIsolate' && Number.isFinite(cutCX)) {
+        tx = ax <= cutCX ? ax - 10 - cw : ax + 10;
+      } else {
+        tx = ax + 10;
+      }
+      if (tx + cw > safeRight - 2) tx = ax - 10 - cw;
+      if (tx < safe.x + 2) tx = ax + 10;
+      if (tx + cw > safeRight - 2) tx = safeRight - 2 - cw;
       if (tx < safe.x + 2) tx = safe.x + 2;
-      // Clamp vertically into the unobstructed viewport (never under the drawer).
-      let ty = y - ch / 2;
-      if (ty < safe.y + 2) ty = safe.y + 2;
-      if (ty + ch > safeBottom - 2) ty = safeBottom - 2 - ch;
-      chip.style.transform = `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px)`;
+      placed.push({ chip, tx, ty: ay - ch / 2, ch });
+    }
+    // Vertical collision pass: every visible chip keeps its own row.
+    placed.sort((a, b) => a.ty - b.ty);
+    for (let i = 1; i < placed.length; i += 1) {
+      const prev = placed[i - 1];
+      const cur = placed[i];
+      if (!prev || !cur) continue;
+      if (cur.ty < prev.ty + prev.ch + GAP) cur.ty = prev.ty + prev.ch + GAP;
+    }
+    const last = placed[placed.length - 1];
+    if (last && last.ty + last.ch > safeBottom - 2) {
+      const shift = last.ty + last.ch - (safeBottom - 2);
+      for (const p of placed) p.ty -= shift;
+    }
+    for (const p of placed) {
+      if (p.ty < safe.y + 2 || p.ty + p.ch > safeBottom - 2) {
+        // Safety net: no room even after packing (unreachable with 9 chips).
+        p.chip.hidden = true;
+        continue;
+      }
+      p.chip.style.transform = `translate(${p.tx.toFixed(1)}px, ${p.ty.toFixed(1)}px)`;
     }
   }
 
