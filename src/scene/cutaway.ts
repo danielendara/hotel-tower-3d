@@ -20,7 +20,8 @@ interface Part {
 
 export interface CutawayShell {
   group: THREE.Group;
-  setFloor: (level: number, centerY: number) => void;
+  /** `hero`: a hero interior supplies the layout, so skip the generic archetype blocks. */
+  setFloor: (level: number, centerY: number, hero?: boolean) => void;
   recenter: (centerY: number) => void;
   setSlide: (progress: number) => void;
   hide: () => void;
@@ -64,7 +65,7 @@ export function createCutawayShell(): CutawayShell {
     if (parts.instanceColor) parts.instanceColor.needsUpdate = true;
   }
 
-  function setFloor(level: number, centerY: number): void {
+  function setFloor(level: number, centerY: number, hero = false): void {
     const spec = TOWER_FLOORS[level - 1];
     if (!spec) return;
     floor = level;
@@ -105,7 +106,9 @@ export function createCutawayShell(): CutawayShell {
         else list.push({ x: W / 4, y: H / 2, z: t, sx: W / 2 - CORE / 2, sy: H - 0.6, sz: 0.3, color: wall });
       }
     };
-    switch (spec.archetype) {
+    switch (hero ? 'hero' : spec.archetype) {
+      case 'hero':
+        break;
       case 'standardGuest':
         list.push({ x: 0, y: 1.4, z: -2.2, sx: W - 4, sy: 2.2, sz: 0.3, color: accent });
         list.push({ x: 0, y: 1.4, z: 2.2, sx: W - 4, sy: 2.2, sz: 0.3, color: accent });

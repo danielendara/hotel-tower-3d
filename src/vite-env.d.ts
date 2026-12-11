@@ -34,6 +34,17 @@ interface TowerDebug {
   getState: () => TowerViewState;
   getRenderCount: () => number;
   getStats: () => { calls: number; triangles: number; pixelRatio: number };
+  getEnvironment: () => {
+    lighting: 'day' | 'dusk';
+    windowLightsVisible: boolean;
+    windowLightCount: number;
+    elevatorPresent: boolean;
+    elevatorLevel: number;
+    elevatorY: number;
+    heroLevel: number;
+    heroMeshCount: number;
+    tour: { active: boolean; index: number; stops: number };
+  };
   getDisplayed: () => { explodeT: number; slide: number };
   readCenterPixels: () => number;
   glNoError: () => boolean;

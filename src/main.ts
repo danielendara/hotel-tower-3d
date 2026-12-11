@@ -8,7 +8,23 @@ import { mountFallback } from './ui/fallback';
 import { attachKeyboardNav } from './ui/keyboard';
 import { ARCHETYPE_INFO } from './data/archetype-info';
 import { ALL_BANDS, TOWER_FLOORS } from './data/tower-manifest';
-import { INITIAL_STATE, parseHash, serializeHash, viewReducer, type ViewAction, type ViewState } from './mode-state';
+import { INITIAL_STATE, viewReducer, type ViewAction, type ViewState } from './mode-state';
+import { parseSceneHash, serializeSceneHash, toggleLighting, type Lighting } from './scene-state';
+import {
+  canNext,
+  canPrev,
+  clampStop,
+  currentStop,
+  TOUR_INITIAL,
+  tourReducer,
+  tourStatusText,
+  type TourAction,
+  type TourState,
+} from './tour';
+import { HERO_STOP_COUNT } from './data/hero-interiors';
+import { createHeroInterior } from './scene/heroInterior';
+import { createElevatorCar } from './scene/elevator';
+import { placeLabels, type LabelRequest, type Rect } from './scene/labelLayout';
 import { bandGroups, bandOffsetY, createExplodeRig, prettyBandName, type ExplodeRig } from './scene/explode';
 import { createCutawayShell, SLIDE_X, type CutawayShell } from './scene/cutaway';
 import { archetypeTint } from './scene/materials';
@@ -17,6 +33,8 @@ export type ViewMode = 'overview';
 
 const TRANSITION_MS = 750;
 const LABEL_ANCHOR_X = 16;
+/** Minimum camera elevation (sin of ~35°) when a floor is isolated. */
+const ISOLATE_MIN_ELEVATION = 0.57;
 
 export function detectWebGL2(): boolean {
   try {
@@ -78,7 +96,22 @@ function boot(): void {
   const shell: CutawayShell = createCutawayShell();
   ctx.scene.add(shell.group);
 
-  let state: ViewState = { ...INITIAL_STATE, ...parseHash(window.location.hash) };
+  // ---- Phase 3: hero interiors, elevator car, dusk lighting, hero tour ----
+  const hero = createHeroInterior();
+  shell.group.add(hero.group);
+  const elevator = createElevatorCar();
+  ctx.scene.add(elevator.mesh);
+  const windowLights = tower.getObjectByName('window-lights');
+
+  const bootScene = parseSceneHash(window.location.hash);
+  let state: ViewState = { ...INITIAL_STATE, ...bootScene.view };
+  let lighting: Lighting = bootScene.lighting;
+  let tour: TourState =
+    bootScene.tourStop === null ? TOUR_INITIAL : { active: true, index: clampStop(bootScene.tourStop) };
+  // Elevator rides to the selected floor with the existing transition tween.
+  let carLevel = state.selectedFloor ?? 1;
+  let carFrom = carLevel;
+  let carTo = carLevel;
   let displayedExplode = state.explodeT;
   let displayedSlide = state.selectedFloor === null ? 0 : 1;
   let tweenFrom = displayedExplode;
@@ -91,6 +124,8 @@ function boot(): void {
   // Camera framing tween (target + orbit distance), eased with the explode tween.
   const camFromTarget = new THREE.Vector3();
   let camFromDist = 0;
+  const camFromDir = new THREE.Vector3(0.5, 0.35, 1).normalize();
+  const camToDir = new THREE.Vector3(0.5, 0.35, 1).normalize();
   const camToTarget = new THREE.Vector3();
   let camToDist = 0;
   let camTweenActive = false;
@@ -112,6 +147,12 @@ function boot(): void {
   const zoomInBtn = req<HTMLButtonElement>('zoom-in');
   const zoomOutBtn = req<HTMLButtonElement>('zoom-out');
   const resetViewBtn = req<HTMLButtonElement>('reset-view');
+  const tourStatus = req<HTMLElement>('tour-status');
+  const tourStartBtn = req<HTMLButtonElement>('tour-start');
+  const tourPrevBtn = req<HTMLButtonElement>('tour-prev');
+  const tourNextBtn = req<HTMLButtonElement>('tour-next');
+  const tourExitBtn = req<HTMLButtonElement>('tour-exit');
+  const lightingBtn = req<HTMLButtonElement>('lighting-toggle');
   const hudPresent = hud !== null && explodeSlider !== null && floorScrubber !== null;
 
   const bandChips = new Map<string, HTMLSpanElement>();
@@ -143,6 +184,8 @@ function boot(): void {
     hud.classList.toggle('collapsed', !open);
     drawerToggle.setAttribute('aria-expanded', String(open));
   }
+
+  let lastDrawerMode: ViewState['mode'] | null = null;
 
   function syncHud(): void {
     if (!hudPresent) return;
@@ -181,11 +224,24 @@ function boot(): void {
         floorFeatures.textContent = '';
       }
     }
-    if (window.innerWidth < 768) setDrawer(state.mode !== 'overview');
+    if (tourStatus) tourStatus.textContent = tourStatusText(tour);
+    if (tourStartBtn) tourStartBtn.disabled = tour.active;
+    if (tourPrevBtn) tourPrevBtn.disabled = !canPrev(tour);
+    if (tourNextBtn) tourNextBtn.disabled = !canNext(tour);
+    if (tourExitBtn) tourExitBtn.disabled = !tour.active;
+    if (lightingBtn) {
+      const dusk = lighting === 'dusk';
+      lightingBtn.setAttribute('aria-pressed', String(dusk));
+      lightingBtn.setAttribute('aria-label', dusk ? 'Switch to day lighting' : 'Switch to dusk lighting');
+      lightingBtn.textContent = dusk ? 'Dusk lighting: on' : 'Dusk lighting: off';
+    }
+    // Drawer follows mode changes only, so toggling lighting/tour never collapses it under the user.
+    if (window.innerWidth < 768 && state.mode !== lastDrawerMode) setDrawer(state.mode !== 'overview');
+    lastDrawerMode = state.mode;
   }
 
   function replaceHash(): void {
-    const hash = serializeHash(state);
+    const hash = serializeSceneHash({ view: state, lighting, tourStop: tour.active ? tour.index : null });
     if (window.location.hash !== hash) window.history.replaceState(null, '', hash);
   }
 
@@ -197,6 +253,7 @@ function boot(): void {
     if (reducedMotion() || (tweenFrom === tweenTo && slideFrom === slideTo && !camTweenActive)) {
       displayedExplode = tweenTo;
       displayedSlide = slideTo;
+      carLevel = carTo;
       tweenActive = false;
       cancelAnimationFrame(tweenRaf);
       snapCamera();
@@ -215,11 +272,12 @@ function boot(): void {
     const eased = easeInOutCubic(raw);
     displayedExplode = tweenFrom + (tweenTo - tweenFrom) * eased;
     displayedSlide = slideFrom + (slideTo - slideFrom) * eased;
+    carLevel = carFrom + (carTo - carFrom) * eased;
     if (camTweenActive) {
       controls.target.lerpVectors(camFromTarget, camToTarget, eased);
       const dist = camFromDist + (camToDist - camFromDist) * eased;
-      const dir = camera.position.clone().sub(controls.target);
-      if (dir.lengthSq() < 1e-8) dir.set(0.5, 0.35, 1);
+      const dir = camFromDir.clone().lerp(camToDir, eased);
+      if (dir.lengthSq() < 1e-8) dir.copy(camToDir);
       dir.normalize();
       camera.position.copy(controls.target).addScaledVector(dir, dist);
       camera.lookAt(controls.target);
@@ -227,6 +285,7 @@ function boot(): void {
     if (raw >= 1) {
       displayedExplode = tweenTo;
       displayedSlide = slideTo;
+      carLevel = carTo;
       tweenActive = false;
       camTweenActive = false;
     }
@@ -266,7 +325,7 @@ function boot(): void {
    * Frame the current state's extent (exploded stack or selected cutaway)
    * inside the unobstructed viewport, preserving the user's orbit direction.
    */
-  function planCameraFrame(s: ViewState, explodeT: number): { target: THREE.Vector3; distance: number } {
+  function planCameraFrame(s: ViewState, explodeT: number): { target: THREE.Vector3; distance: number; dir: THREE.Vector3 } {
     const { w, h } = sizeFromContainer();
     const aspect = w / h;
     let box: THREE.Box3;
@@ -302,6 +361,13 @@ function boot(): void {
     const dir = camera.position.clone().sub(controls.target);
     if (dir.lengthSq() < 1e-8) dir.set(0.5, 0.35, 1);
     dir.normalize();
+    // An isolated floor is read from above: lift a low orbit so the interior (not the
+    // plate underside) faces the camera, keeping the user's azimuth.
+    if (s.mode === 'floorIsolate' && dir.y < ISOLATE_MIN_ELEVATION) {
+      const flat = Math.hypot(dir.x, dir.z);
+      const k = flat < 1e-6 ? 0 : Math.sqrt(1 - ISOLATE_MIN_ELEVATION ** 2) / flat;
+      dir.set(flat < 1e-6 ? 0.5 : dir.x * k, ISOLATE_MIN_ELEVATION, flat < 1e-6 ? 0.8 : dir.z * k).normalize();
+    }
     const savedT = controls.target.clone();
     const savedP = camera.position.clone();
     let distance = 1.22 * fitD;
@@ -337,7 +403,7 @@ function boot(): void {
     camera.position.copy(savedP);
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
-    return { target, distance };
+    return { target, distance, dir };
   }
 
   // Pan/zoom limits follow the exploded stack, not the closed tower.
@@ -352,13 +418,12 @@ function boot(): void {
 
   /** Jump the camera to the current state's framing (load, resize, reduced motion). */  function snapCamera(): void {
     const to = planCameraFrame(state, displayedExplode);
-    const dir = camera.position.clone().sub(controls.target);
-    if (dir.lengthSq() < 1e-8) dir.set(0.5, 0.35, 1);
-    dir.normalize();
+    const dir = to.dir;
     controls.target.copy(to.target);
     camera.position.copy(to.target).addScaledVector(dir, to.distance);
     camera.lookAt(controls.target);
     camToTarget.copy(to.target);
+    camToDir.copy(dir);
     camToDist = to.distance;
     camTweenActive = false;
     paint();
@@ -368,23 +433,35 @@ function boot(): void {
     const next = viewReducer(state, action);
     if (next === state) return;
     state = next;
+    // Manual navigation away from the current tour stop ends the tour.
+    const stop = currentStop(tour);
+    if (stop && (state.mode !== 'floorIsolate' || state.selectedFloor !== stop.level)) tour = TOUR_INITIAL;
     if (explodeRig && state.selectedFloor !== null) {
-      shell.setFloor(state.selectedFloor, explodeRig.floorCenterY(state.selectedFloor, state.explodeT));
+      const isHero = hero.show(state.selectedFloor);
+      shell.setFloor(state.selectedFloor, explodeRig.floorCenterY(state.selectedFloor, state.explodeT), isHero);
     } else if (reducedMotion()) {
       shell.hide();
+      hero.hide();
     }
+    carFrom = carLevel;
+    carTo = state.selectedFloor ?? carTo;
     // Pan/zoom limits follow the exploded stack, not the closed tower.
     updateHeightExtent();
     if (reducedMotion()) {
       displayedExplode = state.explodeT;
       displayedSlide = state.selectedFloor === null ? 0 : 1;
+      carLevel = carTo;
       tweenActive = false;
       cancelAnimationFrame(tweenRaf);
       snapCamera();
     } else {
       camFromTarget.copy(controls.target);
       camFromDist = camera.position.distanceTo(controls.target);
+      camFromDir.copy(camera.position).sub(controls.target);
+      if (camFromDir.lengthSq() < 1e-8) camFromDir.set(0.5, 0.35, 1);
+      camFromDir.normalize();
       const to = planCameraFrame(state, state.explodeT);
+      camToDir.copy(to.dir);
       camToTarget.copy(to.target);
       camToDist = to.distance;
       camTweenActive = true;
@@ -395,16 +472,49 @@ function boot(): void {
   }
 
   window.addEventListener('hashchange', () => {
-    const next = parseHash(window.location.hash);
-    if (next.mode !== state.mode || next.explodeT !== state.explodeT || next.selectedFloor !== state.selectedFloor) {
-      dispatch({ type: 'HASH_RESTORE', hash: window.location.hash });
-    }
+    const next = parseSceneHash(window.location.hash);
+    const current = serializeSceneHash({ view: state, lighting, tourStop: tour.active ? tour.index : null });
+    if (serializeSceneHash(next) === current) return;
+    if (next.lighting !== lighting) applyLighting(next.lighting);
+    tour = next.tourStop === null ? TOUR_INITIAL : { active: true, index: clampStop(next.tourStop) };
+    dispatch({ type: 'RESTORE', state: next.view });
   });
 
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && state.mode !== 'overview') {
-      dispatch({ type: 'ESC' });
+  function applyLighting(mode: Lighting): void {
+    lighting = mode;
+    ctx.setLighting(mode);
+    if (windowLights) windowLights.visible = mode === 'dusk';
+  }
+
+  function tourStep(action: TourAction): void {
+    const next = tourReducer(tour, action);
+    if (next === tour) return;
+    tour = next;
+    const stop = currentStop(tour);
+    if (stop) {
+      dispatch({ type: 'RESTORE', state: { mode: 'floorIsolate', explodeT: 1, selectedFloor: stop.level } });
+    } else {
+      replaceHash();
+      syncHud();
     }
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    // Esc leaves the tour first, and still steps back one mode like Phase 2.
+    if (tour.active) tourStep({ type: 'EXIT' });
+    if (state.mode !== 'overview') dispatch({ type: 'ESC' });
+  });
+
+  tourStartBtn?.addEventListener('click', () => tourStep({ type: 'START' }));
+  tourPrevBtn?.addEventListener('click', () => tourStep({ type: 'PREV' }));
+  tourNextBtn?.addEventListener('click', () => tourStep({ type: 'NEXT' }));
+  tourExitBtn?.addEventListener('click', () => tourStep({ type: 'EXIT' }));
+  lightingBtn?.addEventListener('click', () => {
+    applyLighting(toggleLighting(lighting));
+    replaceHash();
+    syncHud();
+    paint();
   });
 
   if (hudPresent && drawerToggle && hud) {
@@ -481,7 +591,7 @@ function boot(): void {
   });
 
   function positionLabels(): void {
-    if (!bandLabels || bandChips.size === 0) return;
+    if (!bandLabels) return;
     const rect = container.getBoundingClientRect();
     const show = displayedExplode > 0.3;
     const v = new THREE.Vector3();
@@ -492,7 +602,7 @@ function boot(): void {
     // Screen bbox of the slid-out cutaway plate (floorIsolate only): the 8
     // world-box corners projected to container px. Chips must not touch it.
     let plate: { l: number; r: number; t: number; b: number } | null = null;
-    if (show && state.mode === 'floorIsolate' && shell.floor >= 1) {
+    if (state.mode === 'floorIsolate' && shell.floor >= 1) {
       ctx.scene.updateMatrixWorld(true);
       plate = { l: Infinity, r: -Infinity, t: Infinity, b: -Infinity };
       for (const c of boxCorners(new THREE.Box3().setFromObject(shell.group))) {
@@ -514,6 +624,7 @@ function boot(): void {
       ch: number;
     }
     const placed: PlacedChip[] = [];
+    const chipRects: Rect[] = [];
     for (const bandId of ALL_BANDS) {
       const chip = bandChips.get(bandId);
       if (!chip) continue;
@@ -576,7 +687,79 @@ function boot(): void {
         }
       }
       p.chip.style.transform = `translate(${p.tx.toFixed(1)}px, ${p.ty.toFixed(1)}px)`;
+      chipRects.push({ l: p.tx, t: p.ty, r: p.tx + p.cw, b: p.ty + p.ch });
     }
+    positionRoomLabels(rect, safe, plate, chipRects);
+  }
+
+  const roomLabelEls: HTMLSpanElement[] = [];
+  function roomLabelEl(i: number): HTMLSpanElement | null {
+    if (!bandLabels) return null;
+    let el = roomLabelEls[i];
+    if (!el) {
+      el = document.createElement('span');
+      el.className = 'room-label';
+      el.hidden = true;
+      bandLabels.appendChild(el);
+      roomLabelEls[i] = el;
+    }
+    return el;
+  }
+
+  /**
+   * Hero room labels: shown once the cutaway has finished sliding out, placed
+   * in the HUD-safe viewport clear of the plate's screen box, the band chips
+   * and each other (see labelLayout.placeLabels). No room, no label.
+   */
+  function positionRoomLabels(
+    rect: DOMRect,
+    safe: { x: number; y: number; w: number; h: number },
+    plate: { l: number; r: number; t: number; b: number } | null,
+    chipRects: Rect[],
+  ): void {
+    const anchors =
+      plate && state.mode === 'floorIsolate' && state.selectedFloor === hero.level && displayedSlide >= 0.999
+        ? hero.labelAnchors()
+        : [];
+    for (let i = anchors.length; i < roomLabelEls.length; i += 1) {
+      const el = roomLabelEls[i];
+      if (el) el.hidden = true;
+    }
+    if (!plate || anchors.length === 0) return;
+    const v = new THREE.Vector3();
+    const requests: LabelRequest[] = [];
+    anchors.forEach((a, i) => {
+      const el = roomLabelEl(i);
+      if (!el) return;
+      el.textContent = a.text;
+      el.dataset.room = a.id;
+      el.hidden = false;
+      v.copy(a.world).project(camera);
+      requests.push({
+        id: String(i),
+        w: el.offsetWidth || 90,
+        h: el.offsetHeight || 22,
+        ax: (v.x * 0.5 + 0.5) * rect.width,
+        ay: (-v.y * 0.5 + 0.5) * rect.height,
+      });
+    });
+    const placements = placeLabels(
+      requests,
+      { l: safe.x, t: safe.y, r: safe.x + safe.w, b: safe.y + safe.h },
+      [plate, ...chipRects],
+      4,
+    );
+    const byId = new Map(placements.map((p) => [p.id, p]));
+    requests.forEach((r) => {
+      const el = roomLabelEls[Number(r.id)];
+      if (!el) return;
+      const p = byId.get(r.id);
+      if (!p) {
+        el.hidden = true;
+        return;
+      }
+      el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
+    });
   }
 
   // ---- Phase 1 boot (render on demand; preserved) ----
@@ -637,8 +820,12 @@ function boot(): void {
       shell.recenter(explodeRig.floorCenterY(shell.floor, displayedExplode));
       shell.setSlide(displayedSlide);
       // Leaving isolation slides the shell back before hiding it.
-      if (state.selectedFloor === null && displayedSlide <= 0.001) shell.hide();
+      if (state.selectedFloor === null && displayedSlide <= 0.001) {
+        shell.hide();
+        hero.hide();
+      }
     }
+    elevator.place(carLevel, displayedExplode);
     ctx.render(camera);
     positionLabels();
   }
@@ -778,6 +965,17 @@ function boot(): void {
         triangles: ctx.renderer.info.render.triangles,
         pixelRatio: ctx.getPixelRatio(),
       }),
+      getEnvironment: () => ({
+        lighting,
+        windowLightsVisible: windowLights?.visible === true,
+        windowLightCount: windowLights instanceof THREE.InstancedMesh ? windowLights.count : 0,
+        elevatorPresent: elevator.mesh.parent === ctx.scene && elevator.mesh.visible,
+        elevatorLevel: carLevel,
+        elevatorY: elevator.mesh.position.y,
+        heroLevel: hero.level,
+        heroMeshCount: hero.group.children.length,
+        tour: { active: tour.active, index: tour.index, stops: HERO_STOP_COUNT },
+      }),
       getDisplayed: () => ({ explodeT: displayedExplode, slide: displayedSlide }),
       readCenterPixels: () => {
         paint();
@@ -803,9 +1001,12 @@ function boot(): void {
     };
   }
 
+  applyLighting(lighting);
   if (explodeRig && state.selectedFloor !== null) {
-    shell.setFloor(state.selectedFloor, explodeRig.floorCenterY(state.selectedFloor, state.explodeT));
+    const isHero = hero.show(state.selectedFloor);
+    shell.setFloor(state.selectedFloor, explodeRig.floorCenterY(state.selectedFloor, state.explodeT), isHero);
   }
+  elevator.place(carLevel, displayedExplode);
   syncHud();
   replaceHash();
   updateHeightExtent();

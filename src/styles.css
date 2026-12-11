@@ -172,6 +172,33 @@ body {
   box-shadow: 0 1px 4px rgb(26 36 48 / 0.25);
 }
 
+.room-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: #ffffff;
+  background: rgb(26 36 48 / 0.92);
+  border: 2px solid #c98f3d;
+  border-radius: 6px;
+  box-shadow: 0 1px 4px rgb(26 36 48 / 0.35);
+}
+
+#tour-status {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: #3d4c5e;
+  line-height: 1.4;
+}
+
+#hud button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 #hud {
   position: fixed;
   z-index: 10;
@@ -344,7 +371,8 @@ body {
     max-height: none;
   }
 
-  .band-chip {
+  .band-chip,
+  .room-label {
     font-size: 11px;
     padding: 1px 6px;
   }
