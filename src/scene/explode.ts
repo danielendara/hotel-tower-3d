@@ -91,10 +91,16 @@ export function createExplodeRig(root: THREE.Group, totalHeight: number): Explod
   if (!(slabs instanceof THREE.InstancedMesh)) return null;
   if (!(bays instanceof THREE.InstancedMesh)) return null;
 
+  // Phase 3 dusk window panes share the bay index layout and ride with them.
+  const windows = root.getObjectByName('window-lights');
   const captured: Captured[] = [cores, slabs, bays].map((mesh) => ({
     mesh,
     base: new Float32Array(mesh.instanceMatrix.array),
   }));
+  const windowCap: Captured | null =
+    windows instanceof THREE.InstancedMesh && windows.count === bays.count
+      ? { mesh: windows, base: new Float32Array(windows.instanceMatrix.array) }
+      : null;
   const baysPerFloor = Math.floor(bays.count / FLOOR_COUNT);
 
   const mechMeshes: THREE.Mesh[] = [];
@@ -148,10 +154,11 @@ export function createExplodeRig(root: THREE.Group, totalHeight: number): Explod
       if (bayCap) {
         for (let b = 0; b < baysPerFloor; b += 1) {
           writeInstance(bayCap.mesh, bayCap.base, i * baysPerFloor + b, off, hide);
+          if (windowCap) writeInstance(windowCap.mesh, windowCap.base, i * baysPerFloor + b, off, hide);
         }
       }
     }
-    for (const c of captured) {
+    for (const c of windowCap ? [...captured, windowCap] : captured) {
       c.mesh.instanceMatrix.needsUpdate = true;
       c.mesh.computeBoundingSphere();
     }

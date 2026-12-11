@@ -25,7 +25,8 @@ export type ViewAction =
   | { type: 'SELECT_FLOOR'; level: number }
   | { type: 'DESELECT_FLOOR' }
   | { type: 'ESC' }
-  | { type: 'HASH_RESTORE'; hash: string };
+  | { type: 'HASH_RESTORE'; hash: string }
+  | { type: 'RESTORE'; state: ViewState };
 
 export const BAND_ORDER: readonly string[] = ALL_BANDS;
 
@@ -94,6 +95,9 @@ export function viewReducer(state: ViewState, action: ViewAction): ViewState {
     }
     case 'HASH_RESTORE':
       return parseHash(action.hash);
+    case 'RESTORE':
+      // Phase 3: callers that already parsed a richer hash (tour=N) hand over the view.
+      return { ...action.state };
   }
 }
 

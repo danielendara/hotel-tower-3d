@@ -42,9 +42,23 @@ function cumulativeBaseY(floorIndex: number): number {
   return y;
 }
 
+interface WindowLights {
+  mesh: THREE.InstancedMesh;
+  colors: THREE.Color[];
+}
+
+/** Deterministic ~58% of windows are lit at dusk (no RNG: stable across builds). */
+function windowIsLit(index: number): boolean {
+  const h = Math.imul(index + 1, 2654435761) >>> 0;
+  return (h >>> 7) % 100 < 58;
+}
+
+const WINDOW_WARM = [new THREE.Color(0xffd89a), new THREE.Color(0xffc56e), new THREE.Color(0xfff0cf)];
+
 function placeGlassBay(
   dummy: THREE.Object3D,
   bayMesh: THREE.InstancedMesh,
+  windows: WindowLights,
   bayColors: THREE.Color[],
   bayIndex: number,
   position: THREE.Vector3,
@@ -58,6 +72,14 @@ function placeGlassBay(
   dummy.updateMatrix();
   bayMesh.setMatrixAt(bayIndex, dummy.matrix);
   bayColors.push(color);
+
+  // Dusk window light: a flat pane just proud of the glass, same instance index.
+  const lit = windowIsLit(bayIndex);
+  dummy.position.copy(position).add(new THREE.Vector3(Math.sin(rotationY), 0, Math.cos(rotationY)).multiplyScalar(0.07));
+  dummy.scale.set(lit ? scale.x * 0.7 : 0.0001, lit ? scale.y * 0.55 : 0.0001, 1);
+  dummy.updateMatrix();
+  windows.mesh.setMatrixAt(bayIndex, dummy.matrix);
+  windows.colors.push(WINDOW_WARM[bayIndex % WINDOW_WARM.length] ?? WINDOW_WARM[0]!);
   return bayIndex + 1;
 }
 
@@ -106,6 +128,15 @@ export function buildTower(): TowerBuildResult {
   );
   bayMesh.name = 'facade-bays';
 
+  const windowMesh = new THREE.InstancedMesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, fog: false }),
+    TOWER_FLOORS.length * baysPerFloor,
+  );
+  windowMesh.name = 'window-lights';
+  windowMesh.visible = false; // day: not drawn at all
+  const windows: WindowLights = { mesh: windowMesh, colors: [] };
+
   const bayColors: THREE.Color[] = [];
   const dummy = new THREE.Object3D();
   let bayIndex = 0;
@@ -153,6 +184,7 @@ export function buildTower(): TowerBuildResult {
       bayIndex = placeGlassBay(
         dummy,
         bayMesh,
+        windows,
         bayColors,
         bayIndex,
         new THREE.Vector3(x, yBay, d / 2 + bayDepth / 2),
@@ -163,6 +195,7 @@ export function buildTower(): TowerBuildResult {
       bayIndex = placeGlassBay(
         dummy,
         bayMesh,
+        windows,
         bayColors,
         bayIndex,
         new THREE.Vector3(x, yBay, -d / 2 - bayDepth / 2),
@@ -177,6 +210,7 @@ export function buildTower(): TowerBuildResult {
       bayIndex = placeGlassBay(
         dummy,
         bayMesh,
+        windows,
         bayColors,
         bayIndex,
         new THREE.Vector3(w / 2 + bayDepth / 2, yBay, z),
@@ -187,6 +221,7 @@ export function buildTower(): TowerBuildResult {
       bayIndex = placeGlassBay(
         dummy,
         bayMesh,
+        windows,
         bayColors,
         bayIndex,
         new THREE.Vector3(-w / 2 - bayDepth / 2, yBay, z),
@@ -203,10 +238,13 @@ export function buildTower(): TowerBuildResult {
   if (slabMesh.instanceColor) slabMesh.instanceColor.needsUpdate = true;
   bayMesh.instanceMatrix.needsUpdate = true;
   applyInstanceFacadeColors(bayMesh, bayColors);
+  windowMesh.instanceMatrix.needsUpdate = true;
+  applyInstanceFacadeColors(windowMesh, windows.colors);
 
   root.add(coreMesh);
   root.add(slabMesh);
   root.add(bayMesh);
+  root.add(windowMesh);
 
   const plinth = new THREE.Mesh(
     new THREE.BoxGeometry(PODIUM_WIDTH * 1.18, 0.55, PODIUM_DEPTH * 1.18),

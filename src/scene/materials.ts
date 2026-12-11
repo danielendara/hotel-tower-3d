@@ -103,3 +103,7 @@ export function applyInstanceFacadeColors(
     mesh.instanceColor.needsUpdate = true;
   }
 }
+
+// Phase 3 dusk palette (day palette above stays the default).
+export const DUSK_SKY_TOP = new THREE.Color(0x3b3f78);
+export const DUSK_SKY_BOTTOM = new THREE.Color(0xc98a78);

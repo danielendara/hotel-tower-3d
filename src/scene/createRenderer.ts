@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { SKY_BOTTOM, SKY_TOP } from './materials';
+import { DUSK_SKY_BOTTOM, DUSK_SKY_TOP, SKY_BOTTOM, SKY_TOP } from './materials';
+import type { Lighting } from '../scene-state';
 
 const DESKTOP_DPR_CAP = 2;
 const MOBILE_DPR_CAP = 1.5;
@@ -27,6 +28,8 @@ export interface RendererContext {
   getPixelRatio: () => number;
   refreshPixelRatio: () => boolean;
   render: (camera: THREE.Camera) => void;
+  setLighting: (mode: Lighting) => void;
+  getLighting: () => Lighting;
   getRenderCount: () => number;
   resetRenderCount: () => number;
 }
@@ -65,6 +68,23 @@ export function createRenderer(canvas: HTMLCanvasElement): RendererContext {
   fill.position.set(-30, 40, -20);
   scene.add(fill);
 
+  let lighting: Lighting = 'day';
+  function setLighting(mode: Lighting): void {
+    lighting = mode;
+    const dusk = mode === 'dusk';
+    const top = dusk ? DUSK_SKY_TOP : SKY_TOP;
+    const bottom = dusk ? DUSK_SKY_BOTTOM : SKY_BOTTOM;
+    hemi.color.copy(top);
+    hemi.groundColor.copy(bottom);
+    hemi.intensity = dusk ? 0.42 : 0.55;
+    sun.color.set(dusk ? 0xff9a5c : 0xfff5e8);
+    sun.intensity = dusk ? 0.8 : 1.15;
+    fill.color.set(dusk ? 0x6f7fd0 : 0xc8d8f0);
+    fill.intensity = dusk ? 0.3 : 0.35;
+    renderer.setClearColor(bottom.getHex(), 1);
+    if (scene.fog) scene.fog.color.copy(bottom);
+  }
+
   let renderCount = 0;
   let lastPixelRatio = cappedDevicePixelRatio();
 
@@ -101,6 +121,8 @@ export function createRenderer(canvas: HTMLCanvasElement): RendererContext {
     getPixelRatio,
     refreshPixelRatio,
     render,
+    setLighting,
+    getLighting: () => lighting,
     getRenderCount: () => renderCount,
     resetRenderCount: () => {
       const n = renderCount;

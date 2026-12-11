@@ -30,6 +30,21 @@
           <span aria-hidden="true">⋯</span> Tower controls
         </button>
         <div id="hud-body">
+          <section id="tour" aria-label="Guided hero tour">
+            <h2>Hero tour</h2>
+            <p id="tour-status" aria-live="polite">Guided tour of 6 hero spaces. Press Start.</p>
+            <div class="row" role="group" aria-label="Hero tour controls">
+              <button type="button" id="tour-start" aria-label="Start hero tour">Start</button>
+              <button type="button" id="tour-prev" aria-label="Previous tour stop" disabled>Prev</button>
+              <button type="button" id="tour-next" aria-label="Next tour stop" disabled>Next</button>
+              <button type="button" id="tour-exit" aria-label="Exit hero tour" disabled>Exit</button>
+            </div>
+          </section>
+
+          <section aria-label="Lighting">
+            <button type="button" id="lighting-toggle" aria-pressed="false" aria-label="Switch to dusk lighting">Dusk lighting: off</button>
+          </section>
+
           <section aria-label="View mode">
             <div class="segmented" role="group" aria-label="View mode">
               <button type="button" data-mode="overview" aria-pressed="true">Overview</button>
