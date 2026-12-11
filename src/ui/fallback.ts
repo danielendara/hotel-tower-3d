@@ -37,7 +37,12 @@ function buildSvgPoster(totalHeight: number): string {
 </svg>`;
 }
 
-export function mountFallback(root: HTMLElement): void {
+export interface FallbackOptions {
+  /** Shown above the poster, e.g. after an unrecoverable WebGL context loss. */
+  notice?: string;
+}
+
+export function mountFallback(root: HTMLElement, options: FallbackOptions = {}): void {
   root.hidden = false;
   let totalH = 0;
   for (const f of TOWER_FLOORS) totalH += f.heightM;
@@ -46,7 +51,12 @@ export function mountFallback(root: HTMLElement): void {
     (f) => `<li><span class="floor-level">L${f.level}</span> ${f.label}</li>`,
   ).join('');
 
+  const notice = options.notice
+    ? `<div class="fallback-notice" role="note"><p>${options.notice}</p><button type="button" id="fallback-reload">Reload page</button></div>`
+    : '';
+
   root.innerHTML = `
+    ${notice}
     <div class="fallback-layout">
       <div class="fallback-poster">${buildSvgPoster(totalH)}</div>
       <section class="fallback-floors" aria-labelledby="floor-list-heading">
@@ -55,4 +65,5 @@ export function mountFallback(root: HTMLElement): void {
       </section>
     </div>
   `;
+  root.querySelector('#fallback-reload')?.addEventListener('click', () => window.location.reload());
 }

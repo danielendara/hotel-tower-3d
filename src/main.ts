@@ -25,6 +25,21 @@ import { HERO_STOP_COUNT } from './data/hero-interiors';
 import { createHeroInterior } from './scene/heroInterior';
 import { createElevatorCar } from './scene/elevator';
 import { placeLabels, type LabelRequest, type Rect } from './scene/labelLayout';
+import { planLeader } from './scene/leader';
+import {
+  attachContextLoss,
+  resolveRestoreTimeout,
+  type ContextLossEffect,
+  type GlPhase,
+} from './scene/contextLoss';
+import {
+  CONTEXT_FALLBACK_MESSAGE,
+  CONTEXT_LOST_MESSAGE,
+  CONTEXT_RESTORED_MESSAGE,
+  lightingAnnouncement,
+  viewAnnouncement,
+} from './ui/announce';
+import { isSheetLayout, sheetBodyHeight, sheetTargetRect, type SheetMetrics } from './ui/sheet';
 import { bandGroups, bandOffsetY, createExplodeRig, prettyBandName, type ExplodeRig } from './scene/explode';
 import { createCutawayShell, SLIDE_X, type CutawayShell } from './scene/cutaway';
 import { archetypeTint } from './scene/materials';
@@ -62,6 +77,18 @@ function reducedMotion(): boolean {
 function req<T extends HTMLElement>(id: string): T | null {
   const el = document.getElementById(id);
   return el instanceof HTMLElement ? (el as T) : null;
+}
+
+function bandCode(firstLevel: number): string {
+  const spec = TOWER_FLOORS[firstLevel - 1];
+  return spec ? ARCHETYPE_INFO[spec.archetype].code : '';
+}
+
+function codeBadge(code: string): HTMLElement {
+  const badge = document.createElement('b');
+  badge.className = 'code-badge';
+  badge.textContent = code;
+  return badge;
 }
 
 function boot(): void {
@@ -133,6 +160,10 @@ function boot(): void {
   // ---- Phase 2: HUD wiring (progressive enhancement over the Phase 1 page) ----
   const hud = req<HTMLElement>('hud');
   const drawerToggle = req<HTMLButtonElement>('drawer-toggle');
+  const hudBody = req<HTMLElement>('hud-body');
+  const liveStatus = req<HTMLElement>('live-status');
+  const glStatus = req<HTMLElement>('gl-status');
+  const orbitButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-orbit]'));
   const modeButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-mode]'));
   const explodeSlider = req<HTMLInputElement>('explode');
   const explodeValue = req<HTMLElement>('explode-value');
@@ -163,9 +194,10 @@ function boot(): void {
       return `#${tint.getHexString()}`;
     });
     for (const band of groups) {
+      const code = bandCode(band.levels[0] ?? 1);
       const chip = document.createElement('span');
       chip.className = 'band-chip';
-      chip.textContent = band.label;
+      chip.append(codeBadge(code), document.createTextNode(band.label));
       chip.style.borderColor = band.tintCss;
       chip.hidden = true;
       bandLabels.appendChild(chip);
@@ -174,15 +206,58 @@ function boot(): void {
       const li = document.createElement('li');
       const dot = document.createElement('i');
       dot.style.background = band.tintCss;
-      li.append(dot, document.createTextNode(band.label));
+      dot.setAttribute('aria-hidden', 'true');
+      li.append(dot, codeBadge(code), document.createTextNode(band.label));
       bandList.appendChild(li);
     }
+  }
+
+  function sheetMetrics(): SheetMetrics | null {
+    if (!hud || !hudBody) return null;
+    return {
+      expanded: !hud.classList.contains('collapsed'),
+      chromeH: hud.offsetHeight - hudBody.offsetHeight,
+      contentH: hudBody.scrollHeight,
+      viewportH: window.innerHeight,
+    };
+  }
+
+  /** The sheet animates its height, so size its body to the target explicitly. */
+  function applySheetHeight(): void {
+    if (!hudBody) return;
+    const m = sheetMetrics();
+    if (!m || !isSheetLayout(window.innerWidth)) {
+      hudBody?.style.removeProperty('max-height');
+      return;
+    }
+    hudBody.style.maxHeight = `${sheetBodyHeight(m)}px`;
+  }
+
+  function sheetIsExpanded(): boolean {
+    return isSheetLayout(window.innerWidth) && hud !== null && !hud.classList.contains('collapsed');
   }
 
   function setDrawer(open: boolean): void {
     if (!hud || !drawerToggle) return;
     hud.classList.toggle('collapsed', !open);
     drawerToggle.setAttribute('aria-expanded', String(open));
+    applySheetHeight();
+  }
+
+  /** HUD rect in viewport px. On the mobile sheet this is the final (post-transition) rect. */
+  function hudRect(): { left: number; top: number; right: number; bottom: number; width: number; height: number } | null {
+    if (!hud || hud.hidden) return null;
+    const m = isSheetLayout(window.innerWidth) ? sheetMetrics() : null;
+    if (m) {
+      const r = sheetTargetRect(m, window.innerWidth);
+      return { left: r.l, top: r.t, right: r.r, bottom: r.b, width: r.r - r.l, height: r.b - r.t };
+    }
+    return hud.getBoundingClientRect();
+  }
+
+  function announce(message: string | null): void {
+    if (!liveStatus || !message) return;
+    liveStatus.textContent = message;
   }
 
   let lastDrawerMode: ViewState['mode'] | null = null;
@@ -210,7 +285,7 @@ function boot(): void {
         const info = ARCHETYPE_INFO[current.archetype];
         floorTitle.textContent = current.label;
         floorMeta.textContent =
-          `${info.name} · ${prettyBandName(current.band)} band · ${current.heightM.toFixed(1)} m storey · ` +
+          `${info.name} (${info.code}) · ${prettyBandName(current.band)} band · ${current.heightM.toFixed(1)} m storey · ` +
           `${info.rooms === 0 ? 'no guest keys' : `~${info.rooms} keys`} (theoretical)`;
         floorFeatures.textContent = '';
         for (const f of info.features) {
@@ -238,6 +313,7 @@ function boot(): void {
     // Drawer follows mode changes only, so toggling lighting/tour never collapses it under the user.
     if (window.innerWidth < 768 && state.mode !== lastDrawerMode) setDrawer(state.mode !== 'overview');
     lastDrawerMode = state.mode;
+    applySheetHeight(); // floor-info text changes the content height
   }
 
   function replaceHash(): void {
@@ -298,9 +374,9 @@ function boot(): void {
     const w = Math.max(1, container.clientWidth);
     const h = Math.max(1, container.clientHeight);
     const full = { x: 0, y: 0, w, h };
-    if (!hud) return full;
+    const r = hudRect();
+    if (!r) return full;
     const c = container.getBoundingClientRect();
-    const r = hud.getBoundingClientRect();
     const ow = Math.min(c.right, r.right) - Math.max(c.left, r.left);
     const oh = Math.min(c.bottom, r.bottom) - Math.max(c.top, r.top);
     if (ow <= 0 || oh <= 0) return full;
@@ -416,6 +492,24 @@ function boot(): void {
     );
   }
 
+  /**
+   * Zoom limits follow the framing: Overview keeps the closed-tower fit limits; the
+   * exploded stack and isolated floors are framed from farther/closer away, so
+   * their limits scale with that framing distance (otherwise +/- and the zoom
+   * buttons would snap the camera back to the Overview range).
+   */
+  function applyZoomLimits(frameDistance: number): void {
+    if (state.mode === 'overview') {
+      if (lastFit) {
+        controls.minDistance = lastFit.minDistance;
+        controls.maxDistance = lastFit.maxDistance;
+      }
+      return;
+    }
+    controls.minDistance = frameDistance * 0.3;
+    controls.maxDistance = frameDistance * 1.9;
+  }
+
   /** Jump the camera to the current state's framing (load, resize, reduced motion). */  function snapCamera(): void {
     const to = planCameraFrame(state, displayedExplode);
     const dir = to.dir;
@@ -426,12 +520,15 @@ function boot(): void {
     camToDir.copy(dir);
     camToDist = to.distance;
     camTweenActive = false;
+    applyZoomLimits(to.distance);
     paint();
   }
 
-  function dispatch(action: ViewAction): void {
+  /** `message`: undefined = derive from the view change, null = stay silent. */
+  function dispatch(action: ViewAction, message?: string | null): void {
     const next = viewReducer(state, action);
     if (next === state) return;
+    announce(message === undefined ? viewAnnouncement(state, next) : message);
     state = next;
     // Manual navigation away from the current tour stop ends the tour.
     const stop = currentStop(tour);
@@ -445,6 +542,8 @@ function boot(): void {
     }
     carFrom = carLevel;
     carTo = state.selectedFloor ?? carTo;
+    // Settle the HUD (sheet open/closed + height) first: framing uses its final rect.
+    syncHud();
     // Pan/zoom limits follow the exploded stack, not the closed tower.
     updateHeightExtent();
     if (reducedMotion()) {
@@ -464,11 +563,11 @@ function boot(): void {
       camToDir.copy(to.dir);
       camToTarget.copy(to.target);
       camToDist = to.distance;
+      applyZoomLimits(to.distance);
       camTweenActive = true;
       startTween();
     }
     replaceHash();
-    syncHud();
   }
 
   window.addEventListener('hashchange', () => {
@@ -492,8 +591,12 @@ function boot(): void {
     tour = next;
     const stop = currentStop(tour);
     if (stop) {
-      dispatch({ type: 'RESTORE', state: { mode: 'floorIsolate', explodeT: 1, selectedFloor: stop.level } });
+      dispatch(
+        { type: 'RESTORE', state: { mode: 'floorIsolate', explodeT: 1, selectedFloor: stop.level } },
+        tourStatusText(tour),
+      );
     } else {
+      announce(tourStatusText(tour));
       replaceHash();
       syncHud();
     }
@@ -512,6 +615,7 @@ function boot(): void {
   tourExitBtn?.addEventListener('click', () => tourStep({ type: 'EXIT' }));
   lightingBtn?.addEventListener('click', () => {
     applyLighting(toggleLighting(lighting));
+    announce(lightingAnnouncement(lighting));
     replaceHash();
     syncHud();
     paint();
@@ -522,8 +626,12 @@ function boot(): void {
     else setDrawer(true);
     drawerToggle.addEventListener('click', () => {
       setDrawer(hud.classList.contains('collapsed'));
-      if (state.mode === 'overview') paint();
-      else snapCamera();
+      reframeForSheet();
+    });
+    // Crossing the breakpoint switches between left rail and bottom sheet.
+    window.matchMedia('(max-width: 767px)').addEventListener('change', (e) => {
+      setDrawer(!e.matches);
+      reframeForSheet();
     });
     for (const btn of modeButtons) {
       btn.addEventListener('click', () => {
@@ -540,14 +648,23 @@ function boot(): void {
   }
 
   function zoomBy(factor: number): void {
-    if (!lastFit) return;
     const offset = camera.position.clone().sub(controls.target);
     offset.setLength(
-      THREE.MathUtils.clamp(offset.length() * factor, lastFit.minDistance, lastFit.maxDistance),
+      THREE.MathUtils.clamp(offset.length() * factor, controls.minDistance, controls.maxDistance),
     );
     camera.position.copy(controls.target).add(offset);
     camera.lookAt(controls.target);
     paint();
+  }
+
+  /** Overview frames the whole tower; with the sheet open it frames inside the unobstructed area. */
+  function reframeForSheet(): void {
+    if (state.mode !== 'overview') snapCamera();
+    else if (sheetIsExpanded()) snapCamera();
+    else {
+      ensureCameraFrame();
+      paint();
+    }
   }
 
   zoomInBtn?.addEventListener('click', () => zoomBy(1 / 1.25));
@@ -692,6 +809,40 @@ function boot(): void {
     positionRoomLabels(rect, safe, plate, chipRects);
   }
 
+  // Thin leader lines tie each room label to its room anchor (drawn only when overlap-safe).
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  let leaderSvg: SVGSVGElement | null = null;
+  const leaderLines: SVGLineElement[] = [];
+  const leaderDots: SVGCircleElement[] = [];
+  function leaderSlot(i: number): { line: SVGLineElement; dot: SVGCircleElement } | null {
+    if (!bandLabels) return null;
+    if (!leaderSvg) {
+      leaderSvg = document.createElementNS(SVG_NS, 'svg');
+      leaderSvg.setAttribute('id', 'label-leaders');
+      leaderSvg.setAttribute('aria-hidden', 'true');
+      bandLabels.prepend(leaderSvg);
+    }
+    let line = leaderLines[i];
+    let dot = leaderDots[i];
+    if (!line || !dot) {
+      line = document.createElementNS(SVG_NS, 'line');
+      line.setAttribute('class', 'leader-line');
+      dot = document.createElementNS(SVG_NS, 'circle');
+      dot.setAttribute('class', 'leader-dot');
+      dot.setAttribute('r', '3');
+      leaderSvg.append(line, dot);
+      leaderLines[i] = line;
+      leaderDots[i] = dot;
+    }
+    return { line, dot };
+  }
+  function hideLeaders(from: number): void {
+    for (let i = from; i < leaderLines.length; i += 1) {
+      leaderLines[i]?.setAttribute('display', 'none');
+      leaderDots[i]?.setAttribute('display', 'none');
+    }
+  }
+
   const roomLabelEls: HTMLSpanElement[] = [];
   function roomLabelEl(i: number): HTMLSpanElement | null {
     if (!bandLabels) return null;
@@ -725,6 +876,7 @@ function boot(): void {
       const el = roomLabelEls[i];
       if (el) el.hidden = true;
     }
+    hideLeaders(0);
     if (!plate || anchors.length === 0) return;
     const v = new THREE.Vector3();
     const requests: LabelRequest[] = [];
@@ -750,6 +902,7 @@ function boot(): void {
       4,
     );
     const byId = new Map(placements.map((p) => [p.id, p]));
+    const boxes = new Map<string, Rect>();
     requests.forEach((r) => {
       const el = roomLabelEls[Number(r.id)];
       if (!el) return;
@@ -759,6 +912,25 @@ function boot(): void {
         return;
       }
       el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
+      boxes.set(r.id, { l: p.x, t: p.y, r: p.x + r.w, b: p.y + r.h });
+    });
+    // Leaders: anchor must be in the unobstructed area; never cross another label or chip.
+    requests.forEach((r) => {
+      const own = boxes.get(r.id);
+      const slot = own ? leaderSlot(Number(r.id)) : null;
+      if (!own || !slot) return;
+      const inSafe = r.ax >= safe.x && r.ax <= safe.x + safe.w && r.ay >= safe.y && r.ay <= safe.y + safe.h;
+      const others = [...chipRects, ...[...boxes].filter(([id]) => id !== r.id).map(([, b]) => b)];
+      const leader = inSafe ? planLeader(own, r.ax, r.ay, others) : null;
+      if (!leader) return;
+      slot.line.setAttribute('x1', leader.x1.toFixed(1));
+      slot.line.setAttribute('y1', leader.y1.toFixed(1));
+      slot.line.setAttribute('x2', leader.x2.toFixed(1));
+      slot.line.setAttribute('y2', leader.y2.toFixed(1));
+      slot.dot.setAttribute('cx', leader.x2.toFixed(1));
+      slot.dot.setAttribute('cy', leader.y2.toFixed(1));
+      slot.line.removeAttribute('display');
+      slot.dot.removeAttribute('display');
     });
   }
 
@@ -794,6 +966,7 @@ function boot(): void {
   }
 
   function paint(): void {
+    if (ctx.isPaused()) return; // WebGL context lost: nothing may touch the GL context
     const { w, h } = sizeFromContainer();
     if (h < 80) return;
     ctx.applySize(w, h);
@@ -866,7 +1039,7 @@ function boot(): void {
   controls.addEventListener('end', () => {
     scheduleDamp(72);
   });
-  attachKeyboardNav({
+  const keyboardNav = attachKeyboardNav({
     canvas,
     camera,
     controls,
@@ -875,6 +1048,80 @@ function boot(): void {
       scheduleDamp(48);
     },
   });
+
+  for (const btn of orbitButtons) {
+    btn.addEventListener('click', () => {
+      const dir = btn.dataset.orbit;
+      if (dir === 'left' || dir === 'right' || dir === 'up' || dir === 'down') keyboardNav.orbitStep(dir);
+    });
+  }
+
+  // ---- Phase 4: WebGL context-loss recovery (pause -> rebuild, or static fallback) ----
+  function cancelFrames(): void {
+    cancelAnimationFrame(tweenRaf);
+    cancelAnimationFrame(animationFrame);
+    animationFrame = 0;
+    tweenActive = false;
+    camTweenActive = false;
+    dampFramesRemaining = 0;
+  }
+
+  /** Jump every animated value to its end state (used when frames stop or resume). */
+  function settleDisplayed(): void {
+    displayedExplode = state.explodeT;
+    displayedSlide = state.selectedFloor === null ? 0 : 1;
+    carLevel = carTo;
+  }
+
+  function setGlStatus(phase: GlPhase, effects: readonly ContextLossEffect[]): void {
+    container.dataset.gl = phase;
+    if (effects.includes('ANNOUNCE_LOST')) {
+      announce(CONTEXT_LOST_MESSAGE);
+      if (glStatus) {
+        glStatus.textContent = CONTEXT_LOST_MESSAGE;
+        glStatus.hidden = false;
+      }
+    } else if (effects.includes('ANNOUNCE_RESTORED')) {
+      announce(CONTEXT_RESTORED_MESSAGE);
+      if (glStatus) glStatus.hidden = true;
+    } else if (effects.includes('ANNOUNCE_FALLBACK')) {
+      announce(CONTEXT_FALLBACK_MESSAGE);
+      if (glStatus) glStatus.hidden = true;
+    }
+  }
+
+  container.dataset.gl = 'running';
+  attachContextLoss(
+    canvas,
+    {
+      pause: () => {
+        ctx.setPaused(true);
+        cancelFrames();
+        settleDisplayed();
+        ctx.releaseGpu();
+        if (bandLabels) bandLabels.hidden = true; // stale labels over a blank canvas would mislead
+      },
+      rebuild: () => {
+        ctx.rebuild();
+        applyLighting(lighting);
+        ctx.setPaused(false);
+        settleDisplayed();
+        if (bandLabels) bandLabels.hidden = false;
+        snapCamera(); // redraws from state: mode, floor, tour stop, lighting
+      },
+      resume: () => undefined, // rebuild() already redrew; status is set via onPhase
+      showFallback: () => {
+        ctx.setPaused(true);
+        cancelFrames();
+        canvas.classList.add('is-hidden');
+        if (bandLabels) bandLabels.hidden = true;
+        if (hud) hud.hidden = true;
+        mountFallback(fallbackRoot, { notice: CONTEXT_FALLBACK_MESSAGE });
+      },
+      onPhase: setGlStatus,
+    },
+    { timeoutMs: resolveRestoreTimeout(new URLSearchParams(window.location.search).get('glTimeout'), shouldExposeDebug()) },
+  );
 
   let resizeDebounce: ReturnType<typeof setTimeout> | undefined;
   const onViewportResize = (): void => {
@@ -886,7 +1133,8 @@ function boot(): void {
         const { w, h } = sizeFromContainer();
         if (h >= 80) ctx.applySize(w, h);
       }
-      if (state.mode === 'overview') paint();
+      applySheetHeight();
+      if (state.mode === 'overview' && !sheetIsExpanded()) paint();
       else snapCamera();
     }, 120);
   };

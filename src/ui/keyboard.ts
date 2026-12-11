@@ -15,7 +15,13 @@ const ZOOM_FACTOR = 1.08;
 const offset = new THREE.Vector3();
 const spherical = new THREE.Spherical();
 
-export function attachKeyboardNav(options: KeyboardNavOptions): () => void {
+export interface KeyboardNav {
+  detach: () => void;
+  /** Orbit by one keyboard step (also used by the on-screen orbit buttons). */
+  orbitStep: (dir: 'left' | 'right' | 'up' | 'down') => void;
+}
+
+export function attachKeyboardNav(options: KeyboardNavOptions): KeyboardNav {
   const { canvas, camera, controls, onInteract } = options;
 
   function orbit(deltaTheta: number, deltaPhi: number): void {
@@ -90,5 +96,15 @@ export function attachKeyboardNav(options: KeyboardNavOptions): () => void {
   }
 
   canvas.addEventListener('keydown', onKeyDown);
-  return () => canvas.removeEventListener('keydown', onKeyDown);
+  return {
+    detach: () => canvas.removeEventListener('keydown', onKeyDown),
+    orbitStep: (dir) => {
+      if (dir === 'left') orbit(ORBIT_STEP, 0);
+      else if (dir === 'right') orbit(-ORBIT_STEP, 0);
+      else if (dir === 'up') orbit(0, -ORBIT_STEP);
+      else orbit(0, ORBIT_STEP);
+      controls.update();
+      onInteract();
+    },
+  };
 }

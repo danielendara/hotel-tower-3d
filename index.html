@@ -14,6 +14,7 @@
   </head>
   <body>
     <div id="app">
+      <div id="live-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
       <header class="site-header">
         <h1 class="site-title">Hotel Tower</h1>
         <p class="site-subtitle">Theoretical 50-floor maquette</p>
@@ -22,6 +23,7 @@
         <div id="view-root" class="view-root">
           <canvas id="tower-canvas" class="tower-canvas" tabindex="0" aria-label="3D hotel tower; use arrow keys to orbit and plus or minus to zoom when focused"></canvas>
           <div id="band-labels" aria-hidden="true"></div>
+          <p id="gl-status" class="gl-status" hidden></p>
           <div id="fallback-root" class="fallback-root" hidden></div>
         </div>
       </main>
@@ -32,7 +34,7 @@
         <div id="hud-body">
           <section id="tour" aria-label="Guided hero tour">
             <h2>Hero tour</h2>
-            <p id="tour-status" aria-live="polite">Guided tour of 6 hero spaces. Press Start.</p>
+            <p id="tour-status">Guided tour of 6 hero spaces. Press Start.</p>
             <div class="row" role="group" aria-label="Hero tour controls">
               <button type="button" id="tour-start" aria-label="Start hero tour">Start</button>
               <button type="button" id="tour-prev" aria-label="Previous tour stop" disabled>Prev</button>
@@ -62,7 +64,7 @@
             <input id="floor" type="range" min="1" max="50" step="1" value="23" />
           </section>
 
-          <section id="floor-info" aria-live="polite" aria-label="Selected floor details">
+          <section id="floor-info" aria-label="Selected floor details">
             <h2 id="floor-title">No floor isolated</h2>
             <p id="floor-meta">Scrub the floor slider or click a floor plate to inspect its cutaway.</p>
             <ul id="floor-features"></ul>
@@ -79,9 +81,15 @@
               <button type="button" id="zoom-out">Zoom out (−)</button>
               <button type="button" id="reset-view">Reset view</button>
             </div>
+            <div class="row orbit-row" role="group" aria-label="Orbit camera">
+              <button type="button" data-orbit="left" aria-label="Orbit left"><span aria-hidden="true">←</span></button>
+              <button type="button" data-orbit="right" aria-label="Orbit right"><span aria-hidden="true">→</span></button>
+              <button type="button" data-orbit="up" aria-label="Orbit up"><span aria-hidden="true">↑</span></button>
+              <button type="button" data-orbit="down" aria-label="Orbit down"><span aria-hidden="true">↓</span></button>
+            </div>
             <p class="hint">
               Drag to orbit · scroll or pinch to zoom · click a floor to isolate it ·
-              arrow keys orbit when the canvas is focused · Esc steps back one mode.
+              arrow keys orbit and +/− zoom when the canvas is focused · Esc steps back one mode.
             </p>
           </section>
         </div>
