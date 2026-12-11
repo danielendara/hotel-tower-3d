@@ -1,6 +1,7 @@
 import { buildTower } from './scene/buildTower';
 import { createCameraRig } from './scene/createCamera';
-import { fitCameraToTower } from './scene/fitCamera';
+import { applyOrbitDistance, fitCameraToTower, type FitCameraResult } from './scene/fitCamera';
+import { boxFullyInNdc, ndcExtentsForBox } from './scene/boundsInView';
 import { createRenderer } from './scene/createRenderer';
 import { mountFallback } from './ui/fallback';
 import { attachKeyboardNav } from './ui/keyboard';
@@ -54,6 +55,7 @@ function boot(): void {
   let lastFramedAspect = 0;
   let dampFramesRemaining = 0;
   let suppressChangePaint = false;
+  let lastFit: FitCameraResult | null = null;
 
   function sizeFromContainer(): { w: number; h: number } {
     const rect = container.getBoundingClientRect();
@@ -63,12 +65,13 @@ function boot(): void {
     };
   }
 
-  function applyCameraFit(aspect: number): void {
+  function applyCameraFit(aspect: number): FitCameraResult {
     suppressChangePaint = true;
-    fitCameraToTower(camera, controls, bounds, aspect);
+    lastFit = fitCameraToTower(camera, controls, bounds, aspect);
     suppressChangePaint = false;
     cameraFramed = true;
     lastFramedAspect = aspect;
+    return lastFit;
   }
 
   function ensureCameraFrame(): void {
@@ -147,7 +150,6 @@ function boot(): void {
   });
 
   let resizeDebounce: ReturnType<typeof setTimeout> | undefined;
-  let layoutSettled = false;
   const onViewportResize = (): void => {
     if (resizeDebounce) clearTimeout(resizeDebounce);
     resizeDebounce = setTimeout(() => {
@@ -161,21 +163,9 @@ function boot(): void {
     }, 120);
   };
   const resizeObserver = new ResizeObserver(() => {
-    const { h } = sizeFromContainer();
-    if (!layoutSettled && h >= 80) {
-      layoutSettled = true;
-      resizeObserver.unobserve(container);
-      onViewportResize();
-      return;
-    }
-    if (layoutSettled) onViewportResize();
+    onViewportResize();
   });
   resizeObserver.observe(container);
-  window.addEventListener('resize', onViewportResize);
-
-  window.matchMedia('(resolution)').addEventListener?.('change', () => {
-    if (ctx.refreshPixelRatio()) paint();
-  });
 
   if (shouldExposeDebug()) {
     window.__towerStats = () => ({
@@ -185,6 +175,37 @@ function boot(): void {
       pixelRatio: ctx.getPixelRatio(),
       damping: rig.isDampingEnabled(),
     });
+    window.__towerZoomLimits = () => {
+      if (!lastFit) {
+        const { w, h } = sizeFromContainer();
+        lastFit = applyCameraFit(w / h);
+      }
+      return {
+        ...lastFit,
+        current: camera.position.distanceTo(controls.target),
+      };
+    };
+    window.__towerApplyZoomLimit = (which: 'min' | 'max') => {
+      if (!lastFit) {
+        const { w, h } = sizeFromContainer();
+        lastFit = applyCameraFit(w / h);
+      }
+      suppressChangePaint = true;
+      const dist = applyOrbitDistance(camera, controls, which, lastFit);
+      suppressChangePaint = false;
+      paint();
+      const ndc = ndcExtentsForBox(camera, bounds.box);
+      return {
+        which,
+        distance: dist,
+        minDistance: lastFit.minDistance,
+        maxDistance: lastFit.maxDistance,
+        ndc,
+        fullyInView: boxFullyInNdc(ndc, 0.01),
+        cameraY: camera.position.y,
+      };
+    };
+    window.__towerNdcExtents = () => ndcExtentsForBox(camera, bounds.box);
   }
 
   kickoff();

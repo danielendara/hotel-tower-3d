@@ -1,5 +1,19 @@
 import { expect, test } from '@playwright/test';
 
+const VIEWPORTS = [
+  { name: 'desktop', width: 1440, height: 900 },
+  { name: 'mobile', width: 390, height: 844 },
+] as const;
+
+async function waitForTower(page: import('@playwright/test').Page): Promise<void> {
+  await page.goto('/?debug=1');
+  await page.waitForFunction(() => {
+    const fn = window.__towerStats;
+    return typeof fn === 'function' && fn().triangles > 0;
+  });
+  await page.waitForTimeout(800);
+}
+
 test.describe('Phase 1 smoke', () => {
   test('loads tower canvas without console errors', async ({ page }) => {
     const errors: string[] = [];
@@ -8,15 +22,10 @@ test.describe('Phase 1 smoke', () => {
     });
 
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/?debug=1');
+    await waitForTower(page);
 
     const canvas = page.locator('#tower-canvas');
     await expect(canvas).toBeVisible();
-
-    await page.waitForFunction(() => {
-      const fn = window.__towerStats;
-      return typeof fn === 'function' && fn().triangles > 0;
-    });
 
     const stats = await page.evaluate(() => window.__towerStats?.());
     expect(stats?.calls).toBeLessThan(40);
@@ -41,6 +50,41 @@ test.describe('Phase 1 smoke', () => {
 
     expect(errors).toEqual([]);
   });
+
+  for (const vp of VIEWPORTS) {
+    test(`A2: tower fully in frame at zoom extremes (${vp.name})`, async ({ page }) => {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await waitForTower(page);
+
+      for (const which of ['min', 'max'] as const) {
+        const result = await page.evaluate((limit) => {
+          const apply = window.__towerApplyZoomLimit;
+          if (!apply) return null;
+          return apply(limit);
+        }, which);
+
+        expect(result).not.toBeNull();
+        expect(result?.fullyInView).toBe(true);
+        expect(result?.cameraY).toBeGreaterThan(0);
+
+        const { ndc } = result!;
+        for (const corner of ndc.corners) {
+          expect(corner.x).toBeGreaterThanOrEqual(-1);
+          expect(corner.x).toBeLessThanOrEqual(1);
+          expect(corner.y).toBeGreaterThanOrEqual(-1);
+          expect(corner.y).toBeLessThanOrEqual(1);
+        }
+
+        if (which === 'min') {
+          expect(result!.distance).toBeGreaterThanOrEqual(result!.minDistance * 0.995);
+          expect(result!.distance).toBeLessThanOrEqual(result!.minDistance * 1.01);
+        } else {
+          expect(result!.distance).toBeGreaterThanOrEqual(result!.maxDistance * 0.98);
+          expect(result!.distance).toBeLessThanOrEqual(result!.maxDistance * 1.02);
+        }
+      }
+    });
+  }
 
   test('no-WebGL fallback shows poster and 50 floors', async ({ page }) => {
     await page.goto('/?nowebgl=1');
