@@ -7,7 +7,8 @@
 html,
 body {
   margin: 0;
-  min-height: 100%;
+  height: 100%;
+  overflow: hidden;
   font-family:
     system-ui,
     -apple-system,
@@ -22,12 +23,15 @@ body {
 }
 
 #app {
-  min-height: 100dvh;
+  height: 100dvh;
+  max-height: 100dvh;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 .site-header {
+  flex: 0 0 auto;
   padding: 0.75rem 1rem 0.25rem;
   text-align: center;
 }
@@ -46,17 +50,17 @@ body {
 }
 
 .main {
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 0 0 0.5rem;
+  padding: 0 0.5rem 0.5rem;
 }
 
 .view-root {
   position: relative;
-  flex: 1;
-  min-height: min(70dvh, 900px);
-  margin: 0 0.5rem;
+  flex: 1 1 auto;
+  min-height: 0;
   border-radius: 8px;
   overflow: hidden;
   background: #e8eef5;
@@ -64,13 +68,14 @@ body {
 }
 
 .tower-canvas {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
-  min-height: min(70dvh, 900px);
   touch-action: none;
   outline: none;
-  border: 2px solid transparent;
+  border: none;
 }
 
 .tower-canvas:focus-visible {
@@ -86,7 +91,8 @@ body {
 }
 
 .fallback-root {
-  min-height: min(70dvh, 900px);
+  position: absolute;
+  inset: 0;
   overflow: auto;
 }
 

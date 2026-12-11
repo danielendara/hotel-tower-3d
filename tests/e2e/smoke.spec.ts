@@ -5,6 +5,14 @@ const VIEWPORTS = [
   { name: 'mobile', width: 390, height: 844 },
 ] as const;
 
+interface LayoutMetrics {
+  canvasClientH: number;
+  canvasAttrH: number;
+  scrollH: number;
+  innerH: number;
+  bottom: number;
+}
+
 async function waitForTower(page: import('@playwright/test').Page): Promise<void> {
   await page.goto('/?debug=1');
   await page.waitForFunction(() => {
@@ -12,6 +20,27 @@ async function waitForTower(page: import('@playwright/test').Page): Promise<void
     return typeof fn === 'function' && fn().triangles > 0;
   });
   await page.waitForTimeout(800);
+}
+
+async function readLayout(page: import('@playwright/test').Page): Promise<LayoutMetrics> {
+  return page.evaluate(() => {
+    const c = document.getElementById('tower-canvas');
+    const innerH = window.innerHeight;
+    return {
+      canvasClientH: c?.clientHeight ?? 0,
+      canvasAttrH: c instanceof HTMLCanvasElement ? c.height : 0,
+      scrollH: document.documentElement.scrollHeight,
+      innerH,
+      bottom: c?.getBoundingClientRect().bottom ?? 0,
+    };
+  });
+}
+
+function expectLayoutStable(baseline: LayoutMetrics, after: LayoutMetrics): void {
+  expect(after.canvasClientH).toBe(baseline.canvasClientH);
+  expect(after.canvasAttrH).toBe(baseline.canvasAttrH);
+  expect(after.scrollH).toBeLessThanOrEqual(after.innerH + 1);
+  expect(after.bottom).toBeLessThanOrEqual(after.innerH + 1);
 }
 
 test.describe('Phase 1 smoke', () => {
@@ -83,6 +112,49 @@ test.describe('Phase 1 smoke', () => {
           expect(result!.distance).toBeLessThanOrEqual(result!.maxDistance * 1.02);
         }
       }
+    });
+  }
+
+  for (const vp of VIEWPORTS) {
+    test(`A2: real wheel and keyboard zoom keeps canvas stable (${vp.name})`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await waitForTower(page);
+
+      const baseline = await readLayout(page);
+      expect(baseline.scrollH).toBeLessThanOrEqual(baseline.innerH + 1);
+
+      const canvas = page.locator('#tower-canvas');
+      const box = await canvas.boundingBox();
+      expect(box).not.toBeNull();
+      if (!box) return;
+
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      for (let i = 0; i < 10; i += 1) {
+        await page.mouse.wheel(0, -150);
+        await page.waitForTimeout(40);
+      }
+      expectLayoutStable(baseline, await readLayout(page));
+
+      for (let i = 0; i < 14; i += 1) {
+        await page.mouse.wheel(0, 150);
+        await page.waitForTimeout(40);
+      }
+      expectLayoutStable(baseline, await readLayout(page));
+
+      await canvas.focus();
+      for (let i = 0; i < 8; i += 1) {
+        await canvas.press('+');
+        await page.waitForTimeout(40);
+      }
+      expectLayoutStable(baseline, await readLayout(page));
+
+      for (let i = 0; i < 8; i += 1) {
+        await canvas.press('-');
+        await page.waitForTimeout(40);
+      }
+      expectLayoutStable(baseline, await readLayout(page));
     });
   }
 

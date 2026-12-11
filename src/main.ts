@@ -58,10 +58,9 @@ function boot(): void {
   let lastFit: FitCameraResult | null = null;
 
   function sizeFromContainer(): { w: number; h: number } {
-    const rect = container.getBoundingClientRect();
     return {
-      w: Math.max(1, Math.floor(rect.width)),
-      h: Math.max(1, Math.floor(rect.height)),
+      w: Math.max(1, Math.floor(container.clientWidth)),
+      h: Math.max(1, Math.floor(container.clientHeight)),
     };
   }
 
