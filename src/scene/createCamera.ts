@@ -8,6 +8,8 @@ export interface CameraRig {
   setReducedMotion: (reduce: boolean) => void;
   isDampingEnabled: () => boolean;
   clampTarget: () => void;
+  /** Allow panning up to an exploded stack top (Phase 2). Defaults to the closed tower. */
+  setHeightExtent: (top: number) => void;
 }
 
 export interface CameraRigOptions {
@@ -24,6 +26,8 @@ export function createCameraRig(options: CameraRigOptions): CameraRig {
 
   const controls = new OrbitControls(camera, canvas);
   controls.target.set(0, towerHeightM * 0.48, 0);
+  let heightTop = towerHeightM * 0.88;
+  const heightBottom = towerHeightM * 0.12;
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
   controls.enablePan = true;
@@ -44,11 +48,7 @@ export function createCameraRig(options: CameraRigOptions): CameraRig {
 
   function clampTarget(): void {
     controls.target.x = THREE.MathUtils.clamp(controls.target.x, -TARGET_CLAMP, TARGET_CLAMP);
-    controls.target.y = THREE.MathUtils.clamp(
-      controls.target.y,
-      towerHeightM * 0.12,
-      towerHeightM * 0.88,
-    );
+    controls.target.y = THREE.MathUtils.clamp(controls.target.y, heightBottom, heightTop);
     controls.target.z = THREE.MathUtils.clamp(controls.target.z, -TARGET_CLAMP, TARGET_CLAMP);
   }
 
@@ -66,5 +66,8 @@ export function createCameraRig(options: CameraRigOptions): CameraRig {
     },
     isDampingEnabled: () => controls.enableDamping,
     clampTarget,
+    setHeightExtent: (top: number) => {
+      heightTop = top;
+    },
   };
 }

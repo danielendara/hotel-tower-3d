@@ -45,12 +45,12 @@ export function bandGroups(tintFor: (level: number) => string): BandGroup[] {
     const first = levels[0] ?? 1;
     const last = levels[levels.length - 1] ?? 1;
     const label =
-      first === last ? `${prettyBand(id)} · L${first}` : `${prettyBand(id)} · L${first}–L${last}`;
+      first === last ? `${prettyBandName(id)} · L${first}` : `${prettyBandName(id)} · L${first}–L${last}`;
     return { id, label, levels, tintCss: tintFor(first) };
   });
 }
 
-function prettyBand(id: string): string {
+export function prettyBandName(id: string): string {
   return id === 'guestLow'
     ? 'Guest Low'
     : id === 'guestHigh'

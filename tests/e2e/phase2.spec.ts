@@ -31,18 +31,27 @@ async function openDrawerIfNeeded(page: Page): Promise<void> {
   }
 }
 
+const pageErrors = new WeakMap<Page, string[]>();
+
 test.beforeEach(async ({ page }) => {
+  // Listeners attach before navigation so boot-time errors and CSP
+  // violations are captured too.
+  const errors: string[] = [];
+  pageErrors.set(page, errors);
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(msg.text());
+  });
+  page.on('pageerror', (err) => errors.push(String(err)));
   await page.goto('/?debug=1');
   await page.waitForFunction(() => window.__tower !== undefined);
   await settle(page, 1200);
 });
 
+test.afterEach(async ({ page }) => {
+  expect(pageErrors.get(page) ?? [], 'console/page errors').toEqual([]);
+});
+
 test('smoke: canvas renders WebGL with zero errors', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('console', (msg) => {
-    if (msg.type() === 'error') errors.push(msg.text());
-  });
-  page.on('pageerror', (err) => errors.push(String(err)));
   const debug = await tower(page);
   expect(debug.stats.calls).toBeGreaterThan(0);
   expect(debug.stats.calls).toBeLessThan(40);
@@ -51,7 +60,6 @@ test('smoke: canvas renders WebGL with zero errors', async ({ page }) => {
   expect(pixels).toBeGreaterThan(0);
   const glClean = await page.evaluate(() => window.__tower?.glNoError() ?? false);
   expect(glClean).toBe(true);
-  expect(errors).toEqual([]);
 });
 
 test('viewport invariant: 100dvh, no page overflow, stable canvas height', async ({ page }) => {

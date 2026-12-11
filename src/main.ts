@@ -2,15 +2,15 @@ import * as THREE from 'three';
 import { buildTower } from './scene/buildTower';
 import { createCameraRig } from './scene/createCamera';
 import { applyOrbitDistance, fitCameraToTower, type FitCameraResult } from './scene/fitCamera';
-import { boxFullyInNdc, ndcExtentsForBox } from './scene/boundsInView';
+import { boxCorners, boxFullyInNdc, ndcExtentsForBox } from './scene/boundsInView';
 import { createRenderer } from './scene/createRenderer';
 import { mountFallback } from './ui/fallback';
 import { attachKeyboardNav } from './ui/keyboard';
 import { ARCHETYPE_INFO } from './data/archetype-info';
 import { ALL_BANDS, TOWER_FLOORS } from './data/tower-manifest';
 import { INITIAL_STATE, parseHash, serializeHash, viewReducer, type ViewAction, type ViewState } from './mode-state';
-import { bandGroups, createExplodeRig, type ExplodeRig } from './scene/explode';
-import { createCutawayShell, type CutawayShell } from './scene/cutaway';
+import { bandGroups, bandOffsetY, createExplodeRig, prettyBandName, type ExplodeRig } from './scene/explode';
+import { createCutawayShell, SLIDE_X, type CutawayShell } from './scene/cutaway';
 import { archetypeTint } from './scene/materials';
 
 export type ViewMode = 'overview';
@@ -88,6 +88,12 @@ function boot(): void {
   let tweenStart = 0;
   let tweenActive = false;
   let tweenRaf = 0;
+  // Camera framing tween (target + orbit distance), eased with the explode tween.
+  const camFromTarget = new THREE.Vector3();
+  let camFromDist = 0;
+  const camToTarget = new THREE.Vector3();
+  let camToDist = 0;
+  let camTweenActive = false;
 
   // ---- Phase 2: HUD wiring (progressive enhancement over the Phase 1 page) ----
   const hud = req<HTMLElement>('hud');
@@ -156,12 +162,12 @@ function boot(): void {
     }
     const spec = TOWER_FLOORS[lvl - 1];
     if (floorInfo && floorTitle && floorMeta && floorFeatures) {
-      if (state.mode === 'floorIsolate' && spec) {
-        const info = ARCHETYPE_INFO[spec.archetype];
-        floorInfo.hidden = false;
-        floorTitle.textContent = spec.label;
+      const current = state.mode === 'floorIsolate' && spec ? spec : null;
+      if (current) {
+        const info = ARCHETYPE_INFO[current.archetype];
+        floorTitle.textContent = current.label;
         floorMeta.textContent =
-          `${info.name} · ${spec.band} band · ${spec.heightM.toFixed(1)} m storey · ` +
+          `${info.name} · ${prettyBandName(current.band)} band · ${current.heightM.toFixed(1)} m storey · ` +
           `${info.rooms === 0 ? 'no guest keys' : `~${info.rooms} keys`} (theoretical)`;
         floorFeatures.textContent = '';
         for (const f of info.features) {
@@ -170,7 +176,9 @@ function boot(): void {
           floorFeatures.appendChild(li);
         }
       } else {
-        floorInfo.hidden = true;
+        floorTitle.textContent = 'No floor isolated';
+        floorMeta.textContent = 'Scrub the floor slider or click a floor plate to inspect its cutaway.';
+        floorFeatures.textContent = '';
       }
     }
     if (window.innerWidth < 768) setDrawer(state.mode !== 'overview');
@@ -186,12 +194,12 @@ function boot(): void {
     tweenTo = state.explodeT;
     slideFrom = displayedSlide;
     slideTo = state.selectedFloor === null ? 0 : 1;
-    if (reducedMotion() || (tweenFrom === tweenTo && slideFrom === slideTo)) {
+    if (reducedMotion() || (tweenFrom === tweenTo && slideFrom === slideTo && !camTweenActive)) {
       displayedExplode = tweenTo;
       displayedSlide = slideTo;
       tweenActive = false;
       cancelAnimationFrame(tweenRaf);
-      paint();
+      snapCamera();
       return;
     }
     tweenStart = performance.now();
@@ -207,13 +215,153 @@ function boot(): void {
     const eased = easeInOutCubic(raw);
     displayedExplode = tweenFrom + (tweenTo - tweenFrom) * eased;
     displayedSlide = slideFrom + (slideTo - slideFrom) * eased;
+    if (camTweenActive) {
+      controls.target.lerpVectors(camFromTarget, camToTarget, eased);
+      const dist = camFromDist + (camToDist - camFromDist) * eased;
+      const dir = camera.position.clone().sub(controls.target);
+      if (dir.lengthSq() < 1e-8) dir.set(0.5, 0.35, 1);
+      dir.normalize();
+      camera.position.copy(controls.target).addScaledVector(dir, dist);
+      camera.lookAt(controls.target);
+    }
     if (raw >= 1) {
       displayedExplode = tweenTo;
       displayedSlide = slideTo;
       tweenActive = false;
+      camTweenActive = false;
     }
     paint();
     if (tweenActive) tweenRaf = requestAnimationFrame(tweenFrame);
+  }
+
+  /** Canvas rect minus the HUD overlap: the unobstructed area content must fit. */
+  function safeViewport(): { x: number; y: number; w: number; h: number } {
+    const w = Math.max(1, container.clientWidth);
+    const h = Math.max(1, container.clientHeight);
+    const full = { x: 0, y: 0, w, h };
+    if (!hud) return full;
+    const c = container.getBoundingClientRect();
+    const r = hud.getBoundingClientRect();
+    const ow = Math.min(c.right, r.right) - Math.max(c.left, r.left);
+    const oh = Math.min(c.bottom, r.bottom) - Math.max(c.top, r.top);
+    if (ow <= 0 || oh <= 0) return full;
+    if (ow >= c.width * 0.9) {
+      // Horizontal strip (mobile bottom drawer): keep the larger side.
+      const topH = Math.max(c.top, r.top) - c.top;
+      const bottomH = c.bottom - Math.min(c.bottom, r.bottom);
+      if (topH >= bottomH) return { x: 0, y: 0, w, h: Math.max(1, topH) };
+      return { x: 0, y: h - Math.max(1, bottomH), w, h: Math.max(1, bottomH) };
+    }
+    if (oh >= c.height * 0.9) {
+      // Vertical strip (desktop left rail): keep the larger side.
+      const leftW = Math.max(c.left, r.left) - c.left;
+      const rightW = c.right - Math.min(c.right, r.right);
+      if (leftW >= rightW) return { x: 0, y: 0, w: Math.max(1, leftW), h };
+      return { x: w - Math.max(1, rightW), y: 0, w: Math.max(1, rightW), h };
+    }
+    return full;
+  }
+
+  /**
+   * Frame the current state's extent (exploded stack or selected cutaway)
+   * inside the unobstructed viewport, preserving the user's orbit direction.
+   */
+  function planCameraFrame(s: ViewState, explodeT: number): { target: THREE.Vector3; distance: number } {
+    const { w, h } = sizeFromContainer();
+    const aspect = w / h;
+    let box: THREE.Box3;
+    if (s.mode === 'floorIsolate' && s.selectedFloor !== null && explodeRig) {
+      const cy = explodeRig.floorCenterY(s.selectedFloor, explodeT);
+      const spec = TOWER_FLOORS[s.selectedFloor - 1];
+      const half = (spec ? spec.heightM : 3.6) / 2 + 10;
+      box = new THREE.Box3(
+        new THREE.Vector3(-16, cy - half, -20),
+        new THREE.Vector3(SLIDE_X + 20, cy + half, 20),
+      );
+    } else if (s.mode !== 'overview') {
+      const topOff = bandOffsetY(ALL_BANDS.length - 1, explodeT);
+      box = bounds.box.clone();
+      box.max.y = heightM + topOff + 8;
+      box.min.y = Math.min(box.min.y, -2);
+      box.min.x -= 3;
+      box.max.x += 3;
+      box.min.z -= 3;
+      box.max.z += 3;
+    } else {
+      box = bounds.box.clone();
+    }
+    const safe = safeViewport();
+    const safeAspect = safe.w / safe.h;
+    const center = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3());
+    const fovV = (camera.fov * Math.PI) / 180;
+    const halfH = size.y * 0.5;
+    const halfW = Math.max(size.x, size.z) * 0.5;
+    const halfFovH = Math.atan(Math.tan(fovV * 0.5) * safeAspect);
+    const fitD = Math.max(halfH / Math.tan(fovV * 0.5), halfW / Math.tan(halfFovH), 20);
+    const dir = camera.position.clone().sub(controls.target);
+    if (dir.lengthSq() < 1e-8) dir.set(0.5, 0.35, 1);
+    dir.normalize();
+    const savedT = controls.target.clone();
+    const savedP = camera.position.clone();
+    let distance = 1.22 * fitD;
+    let target = center.clone();
+    const wantX = safe.x + safe.w / 2;
+    const wantY = safe.y + safe.h / 2;
+    for (let i = 0; i < 60; i += 1) {
+      camera.position.copy(target).addScaledVector(dir, distance);
+      camera.lookAt(target);
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      const p = center.clone().project(camera);
+      const wpp = (2 * distance * Math.tan(fovV * 0.5)) / h;
+      const right = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0);
+      const up = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1);
+      // Incremental correction: move the target so the box center lands on
+      // the safe-viewport center. Converges as the residual vanishes.
+      target = target
+        .clone()
+        .addScaledVector(right, -(wantX - (p.x * 0.5 + 0.5) * w) * wpp)
+        .addScaledVector(up, (wantY - (-p.y * 0.5 + 0.5) * h) * wpp);
+      camera.position.copy(target).addScaledVector(dir, distance);
+      camera.lookAt(target);
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      if (boxFullyInNdc(ndcExtentsForBox(camera, box), 0.02)) break;
+      distance = Math.min(distance * 1.07, fitD * 10);
+    }
+    camera.near = Math.max(0.5, distance / 500);
+    camera.far = Math.max(2000, distance + heightM * 4 + 60);
+    controls.target.copy(savedT);
+    camera.position.copy(savedP);
+    camera.aspect = aspect;
+    camera.updateProjectionMatrix();
+    return { target, distance };
+  }
+
+  // Pan/zoom limits follow the exploded stack, not the closed tower.
+  // Boot restores hash state without dispatch, so this must run at boot too.
+  function updateHeightExtent(): void {
+    rig.setHeightExtent(
+      state.mode === 'overview'
+        ? heightM * 0.88
+        : heightM + bandOffsetY(ALL_BANDS.length - 1, state.explodeT) + 8,
+    );
+  }
+
+  /** Jump the camera to the current state's framing (load, resize, reduced motion). */  function snapCamera(): void {
+    const to = planCameraFrame(state, displayedExplode);
+    const dir = camera.position.clone().sub(controls.target);
+    if (dir.lengthSq() < 1e-8) dir.set(0.5, 0.35, 1);
+    dir.normalize();
+    controls.target.copy(to.target);
+    camera.position.copy(to.target).addScaledVector(dir, to.distance);
+    camera.lookAt(controls.target);
+    camToTarget.copy(to.target);
+    camToDist = to.distance;
+    camTweenActive = false;
+    paint();
   }
 
   function dispatch(action: ViewAction): void {
@@ -222,10 +370,26 @@ function boot(): void {
     state = next;
     if (explodeRig && state.selectedFloor !== null) {
       shell.setFloor(state.selectedFloor, explodeRig.floorCenterY(state.selectedFloor, state.explodeT));
-    } else {
+    } else if (reducedMotion()) {
       shell.hide();
     }
-    startTween();
+    // Pan/zoom limits follow the exploded stack, not the closed tower.
+    updateHeightExtent();
+    if (reducedMotion()) {
+      displayedExplode = state.explodeT;
+      displayedSlide = state.selectedFloor === null ? 0 : 1;
+      tweenActive = false;
+      cancelAnimationFrame(tweenRaf);
+      snapCamera();
+    } else {
+      camFromTarget.copy(controls.target);
+      camFromDist = camera.position.distanceTo(controls.target);
+      const to = planCameraFrame(state, state.explodeT);
+      camToTarget.copy(to.target);
+      camToDist = to.distance;
+      camTweenActive = true;
+      startTween();
+    }
     replaceHash();
     syncHud();
   }
@@ -248,7 +412,8 @@ function boot(): void {
     else setDrawer(true);
     drawerToggle.addEventListener('click', () => {
       setDrawer(hud.classList.contains('collapsed'));
-      paint();
+      if (state.mode === 'overview') paint();
+      else snapCamera();
     });
     for (const btn of modeButtons) {
       btn.addEventListener('click', () => {
@@ -278,8 +443,12 @@ function boot(): void {
   zoomInBtn?.addEventListener('click', () => zoomBy(1 / 1.25));
   zoomOutBtn?.addEventListener('click', () => zoomBy(1.25));
   resetViewBtn?.addEventListener('click', () => {
-    ensureCameraFrame();
-    paint();
+    if (state.mode === 'overview') {
+      ensureCameraFrame();
+      paint();
+    } else {
+      snapCamera();
+    }
   });
 
   // Click (not drag) on a floor plate isolates it.
@@ -316,6 +485,9 @@ function boot(): void {
     const rect = container.getBoundingClientRect();
     const show = displayedExplode > 0.3;
     const v = new THREE.Vector3();
+    const safe = safeViewport();
+    const safeRight = safe.x + safe.w;
+    const safeBottom = safe.y + safe.h;
     for (const bandId of ALL_BANDS) {
       const chip = bandChips.get(bandId);
       if (!chip) continue;
@@ -329,9 +501,19 @@ function boot(): void {
         continue;
       }
       chip.hidden = false;
+      const cw = chip.offsetWidth || 150;
+      const ch = chip.offsetHeight || 22;
       const x = (v.x * 0.5 + 0.5) * rect.width;
       const y = (-v.y * 0.5 + 0.5) * rect.height;
-      chip.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(10px, -50%)`;
+      // Flip to the left of the anchor when the chip would overflow the safe area.
+      let tx = x + 10;
+      if (tx + cw > safeRight - 2) tx = x - 10 - cw;
+      if (tx < safe.x + 2) tx = safe.x + 2;
+      // Clamp vertically into the unobstructed viewport (never under the drawer).
+      let ty = y - ch / 2;
+      if (ty < safe.y + 2) ty = safe.y + 2;
+      if (ty + ch > safeBottom - 2) ty = safeBottom - 2 - ch;
+      chip.style.transform = `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px)`;
     }
   }
 
@@ -392,6 +574,8 @@ function boot(): void {
     if (shell.floor >= 1 && explodeRig) {
       shell.recenter(explodeRig.floorCenterY(shell.floor, displayedExplode));
       shell.setSlide(displayedSlide);
+      // Leaving isolation slides the shell back before hiding it.
+      if (state.selectedFloor === null && displayedSlide <= 0.001) shell.hide();
     }
     ctx.render(camera);
     positionLabels();
@@ -453,7 +637,8 @@ function boot(): void {
         const { w, h } = sizeFromContainer();
         if (h >= 80) ctx.applySize(w, h);
       }
-      paint();
+      if (state.mode === 'overview') paint();
+      else snapCamera();
     }, 120);
   };
   const resizeObserver = new ResizeObserver(() => {
@@ -500,6 +685,29 @@ function boot(): void {
       };
     };
     window.__towerNdcExtents = () => ndcExtentsForBox(camera, bounds.box);
+    window.__towerCutawayNdc = () => {
+      if (shell.floor < 1) return null;
+      ctx.scene.updateMatrixWorld(true);
+      return ndcExtentsForBox(camera, new THREE.Box3().setFromObject(shell.group));
+    };
+    window.__towerCutawayScreenRect = () => {
+      if (shell.floor < 1) return null;
+      ctx.scene.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(shell.group);
+      const rect = container.getBoundingClientRect();
+      const projected = boxCorners(box).map((corner) => corner.clone().project(camera));
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      for (const p of projected) {
+        minX = Math.min(minX, (p.x * 0.5 + 0.5) * rect.width);
+        maxX = Math.max(maxX, (p.x * 0.5 + 0.5) * rect.width);
+        minY = Math.min(minY, (-p.y * 0.5 + 0.5) * rect.height);
+        maxY = Math.max(maxY, (-p.y * 0.5 + 0.5) * rect.height);
+      }
+      return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+    };
     window.__tower = {
       getState: () => ({ ...state }),
       getRenderCount: () => ctx.getRenderCount(),
@@ -538,7 +746,9 @@ function boot(): void {
   }
   syncHud();
   replaceHash();
+  updateHeightExtent();
   kickoff();
+  if (state.mode !== 'overview') snapCamera();
 }
 
 boot();

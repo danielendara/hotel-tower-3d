@@ -54,6 +54,8 @@ export function viewReducer(state: ViewState, action: ViewAction): ViewState {
     case 'EXPLODE_SET': {
       const t = clampExplodeT(action.value);
       if (state.mode === 'floorIsolate') {
+        // Collapsing fully while a floor is isolated returns to overview.
+        if (t <= 0) return { mode: 'overview', explodeT: 0, selectedFloor: null };
         return { ...state, explodeT: t };
       }
       if (t <= 0) return { mode: 'overview', explodeT: 0, selectedFloor: null };

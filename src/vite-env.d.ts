@@ -55,5 +55,7 @@ interface Window {
     cameraY: number;
   };
   __towerNdcExtents?: () => TowerNdcExtents;
+  __towerCutawayNdc?: () => TowerNdcExtents | null;
+  __towerCutawayScreenRect?: () => { x: number; y: number; width: number; height: number } | null;
   __tower?: TowerDebug;
 }

@@ -70,7 +70,15 @@ describe('viewReducer transitions', () => {
     expect(viewReducer(INITIAL_STATE, { type: 'SELECT_FLOOR', level: 23.6 }).selectedFloor).toBe(24);
   });
 
-  it('SELECT_FLOOR keeps a partial explodeT instead of forcing full separation', () => {
+  it('EXPLODE_SET 0 while a floor is isolated collapses to overview', () => {
+    const next = viewReducer(
+      { mode: 'floorIsolate', explodeT: 1, selectedFloor: 23 },
+      { type: 'EXPLODE_SET', value: 0 },
+    );
+    expect(next).toEqual({ mode: 'overview', explodeT: 0, selectedFloor: null });
+  });
+
+  it('EXPLODE_SET keeps a partial explodeT when selecting a floor', () => {
     const next = viewReducer(
       { mode: 'exploded', explodeT: 0.5, selectedFloor: null },
       { type: 'SELECT_FLOOR', level: 12 },
