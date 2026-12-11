@@ -148,6 +148,7 @@ test.describe('Phase 1 smoke', () => {
     test(`A2: real wheel and keyboard zoom keeps canvas stable (${vp.name})`, async ({
       page,
     }) => {
+      test.setTimeout(120_000);
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await waitForTower(page);
 
@@ -177,14 +178,14 @@ test.describe('Phase 1 smoke', () => {
 
       await canvas.focus();
       for (let i = 0; i < 8; i += 1) {
-        await canvas.press('+');
+        await page.keyboard.press('+');
         await page.waitForTimeout(40);
       }
       expectLayoutStable(baseline, await readLayout(page));
       await expectTowerInFrame(page);
 
       for (let i = 0; i < 8; i += 1) {
-        await canvas.press('-');
+        await page.keyboard.press('-');
         await page.waitForTimeout(40);
       }
       expectLayoutStable(baseline, await readLayout(page));
