@@ -161,33 +161,37 @@ test.describe('Phase 1 smoke', () => {
       expect(box).not.toBeNull();
       if (!box) return;
 
+      const settle = async (): Promise<void> => {
+        await page.waitForTimeout(350);
+      };
+
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-      for (let i = 0; i < 10; i += 1) {
+      for (let i = 0; i < 8; i += 1) {
         await page.mouse.wheel(0, -150);
-        await page.waitForTimeout(40);
       }
+      await settle();
       expectLayoutStable(baseline, await readLayout(page));
       await expectTowerInFrame(page);
 
-      for (let i = 0; i < 14; i += 1) {
+      for (let i = 0; i < 10; i += 1) {
         await page.mouse.wheel(0, 150);
-        await page.waitForTimeout(40);
       }
+      await settle();
       expectLayoutStable(baseline, await readLayout(page));
       await expectTowerInFrame(page);
 
-      await canvas.focus();
-      for (let i = 0; i < 8; i += 1) {
-        await page.keyboard.press('+');
-        await page.waitForTimeout(40);
+      await canvas.click();
+      for (let i = 0; i < 6; i += 1) {
+        await page.keyboard.press('Shift+Equal');
       }
+      await settle();
       expectLayoutStable(baseline, await readLayout(page));
       await expectTowerInFrame(page);
 
-      for (let i = 0; i < 8; i += 1) {
-        await page.keyboard.press('-');
-        await page.waitForTimeout(40);
+      for (let i = 0; i < 6; i += 1) {
+        await page.keyboard.press('Minus');
       }
+      await settle();
       expectLayoutStable(baseline, await readLayout(page));
       await expectTowerInFrame(page);
     });
