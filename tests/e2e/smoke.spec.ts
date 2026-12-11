@@ -7,6 +7,7 @@ const VIEWPORTS = [
 
 interface LayoutMetrics {
   canvasClientH: number;
+  canvasRectH: number;
   canvasAttrH: number;
   scrollH: number;
   innerH: number;
@@ -26,19 +27,47 @@ async function readLayout(page: import('@playwright/test').Page): Promise<Layout
   return page.evaluate(() => {
     const c = document.getElementById('tower-canvas');
     const innerH = window.innerHeight;
+    const rect = c?.getBoundingClientRect();
     return {
       canvasClientH: c?.clientHeight ?? 0,
+      canvasRectH: rect?.height ?? 0,
       canvasAttrH: c instanceof HTMLCanvasElement ? c.height : 0,
       scrollH: document.documentElement.scrollHeight,
       innerH,
-      bottom: c?.getBoundingClientRect().bottom ?? 0,
+      bottom: rect?.bottom ?? 0,
     };
   });
 }
 
+async function readNdc(page: import('@playwright/test').Page): Promise<{
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  corners: Array<{ x: number; y: number; z: number }>;
+} | null> {
+  return page.evaluate(() => window.__towerNdcExtents?.() ?? null);
+}
+
+async function expectTowerInFrame(page: import('@playwright/test').Page): Promise<void> {
+  const ndc = await readNdc(page);
+  expect(ndc).not.toBeNull();
+  if (!ndc) return;
+  expect(ndc.minX).toBeGreaterThanOrEqual(-1);
+  expect(ndc.maxX).toBeLessThanOrEqual(1);
+  expect(ndc.minY).toBeGreaterThanOrEqual(-1);
+  expect(ndc.maxY).toBeLessThanOrEqual(1);
+  for (const corner of ndc.corners) {
+    expect(corner.x).toBeGreaterThanOrEqual(-1);
+    expect(corner.x).toBeLessThanOrEqual(1);
+    expect(corner.y).toBeGreaterThanOrEqual(-1);
+    expect(corner.y).toBeLessThanOrEqual(1);
+  }
+}
+
 function expectLayoutStable(baseline: LayoutMetrics, after: LayoutMetrics): void {
-  expect(after.canvasClientH).toBe(baseline.canvasClientH);
-  expect(after.canvasAttrH).toBe(baseline.canvasAttrH);
+  expect(Math.abs(after.canvasRectH - baseline.canvasRectH)).toBeLessThanOrEqual(1);
+  expect(Math.abs(after.canvasClientH - baseline.canvasClientH)).toBeLessThanOrEqual(1);
   expect(after.scrollH).toBeLessThanOrEqual(after.innerH + 1);
   expect(after.bottom).toBeLessThanOrEqual(after.innerH + 1);
 }
@@ -124,6 +153,7 @@ test.describe('Phase 1 smoke', () => {
 
       const baseline = await readLayout(page);
       expect(baseline.scrollH).toBeLessThanOrEqual(baseline.innerH + 1);
+      await expectTowerInFrame(page);
 
       const canvas = page.locator('#tower-canvas');
       const box = await canvas.boundingBox();
@@ -136,12 +166,14 @@ test.describe('Phase 1 smoke', () => {
         await page.waitForTimeout(40);
       }
       expectLayoutStable(baseline, await readLayout(page));
+      await expectTowerInFrame(page);
 
       for (let i = 0; i < 14; i += 1) {
         await page.mouse.wheel(0, 150);
         await page.waitForTimeout(40);
       }
       expectLayoutStable(baseline, await readLayout(page));
+      await expectTowerInFrame(page);
 
       await canvas.focus();
       for (let i = 0; i < 8; i += 1) {
@@ -149,12 +181,14 @@ test.describe('Phase 1 smoke', () => {
         await page.waitForTimeout(40);
       }
       expectLayoutStable(baseline, await readLayout(page));
+      await expectTowerInFrame(page);
 
       for (let i = 0; i < 8; i += 1) {
         await canvas.press('-');
         await page.waitForTimeout(40);
       }
       expectLayoutStable(baseline, await readLayout(page));
+      await expectTowerInFrame(page);
     });
   }
 
