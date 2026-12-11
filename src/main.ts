@@ -489,25 +489,28 @@ function boot(): void {
     const safeRight = safe.x + safe.w;
     const safeBottom = safe.y + safe.h;
     const GAP = 4;
-    // Screen extent of the slid-out cutaway (floorIsolate only): labels
-    // prefer the side away from the plate so they do not sit on top of it.
-    let cutLeft = Infinity;
-    let cutRight = -Infinity;
+    // Screen bbox of the slid-out cutaway plate (floorIsolate only): the 8
+    // world-box corners projected to container px. Chips must not touch it.
+    let plate: { l: number; r: number; t: number; b: number } | null = null;
     if (show && state.mode === 'floorIsolate' && shell.floor >= 1) {
       ctx.scene.updateMatrixWorld(true);
-      const corners = boxCorners(new THREE.Box3().setFromObject(shell.group));
-      for (const c of corners) {
+      plate = { l: Infinity, r: -Infinity, t: Infinity, b: -Infinity };
+      for (const c of boxCorners(new THREE.Box3().setFromObject(shell.group))) {
         v.copy(c).project(camera);
         const px = (v.x * 0.5 + 0.5) * rect.width;
-        cutLeft = Math.min(cutLeft, px);
-        cutRight = Math.max(cutRight, px);
+        const py = (-v.y * 0.5 + 0.5) * rect.height;
+        plate.l = Math.min(plate.l, px);
+        plate.r = Math.max(plate.r, px);
+        plate.t = Math.min(plate.t, py);
+        plate.b = Math.max(plate.b, py);
       }
     }
-    const cutCX = (cutLeft + cutRight) / 2;
     interface PlacedChip {
       chip: HTMLElement;
+      ax: number;
       tx: number;
       ty: number;
+      cw: number;
       ch: number;
     }
     const placed: PlacedChip[] = [];
@@ -519,34 +522,26 @@ function boot(): void {
         continue;
       }
       v.set(LABEL_ANCHOR_X, explodeRig.bandCenterY(bandId, displayedExplode), 0).project(camera);
-      if (v.z > 1) {
-        chip.hidden = true;
-        continue;
-      }
       const ax = (v.x * 0.5 + 0.5) * rect.width;
       const ay = (-v.y * 0.5 + 0.5) * rect.height;
       // A chip whose anchor is outside the unobstructed viewport belongs to
       // an off-screen band: hide it instead of edge-clamping it onto others.
-      if (ax < safe.x || ax > safeRight || ay < safe.y || ay > safeBottom) {
+      if (v.z > 1 || ax < safe.x || ax > safeRight || ay < safe.y || ay > safeBottom) {
         chip.hidden = true;
         continue;
       }
       chip.hidden = false;
       const cw = chip.offsetWidth || 150;
       const ch = chip.offsetHeight || 22;
-      let tx: number;
-      if (state.mode === 'floorIsolate' && Number.isFinite(cutCX)) {
-        tx = ax <= cutCX ? ax - 10 - cw : ax + 10;
-      } else {
-        tx = ax + 10;
-      }
+      let tx = ax + 10;
       if (tx + cw > safeRight - 2) tx = ax - 10 - cw;
       if (tx < safe.x + 2) tx = ax + 10;
-      if (tx + cw > safeRight - 2) tx = safeRight - 2 - cw;
-      if (tx < safe.x + 2) tx = safe.x + 2;
-      placed.push({ chip, tx, ty: ay - ch / 2, ch });
+      tx = Math.min(tx, safeRight - 2 - cw);
+      tx = Math.max(tx, safe.x + 2);
+      placed.push({ chip, ax, tx, ty: ay - ch / 2, cw, ch });
     }
-    // Vertical collision pass: every visible chip keeps its own row.
+    // Vertical collision pass: every visible chip keeps its own row, so no two
+    // chips can intersect whatever their x positions are.
     placed.sort((a, b) => a.ty - b.ty);
     for (let i = 1; i < placed.length; i += 1) {
       const prev = placed[i - 1];
@@ -561,9 +556,24 @@ function boot(): void {
     }
     for (const p of placed) {
       if (p.ty < safe.y + 2 || p.ty + p.ch > safeBottom - 2) {
-        // Safety net: no room even after packing (unreachable with 9 chips).
-        p.chip.hidden = true;
+        p.chip.hidden = true; // no room left in the safe area
         continue;
+      }
+      if (plate && p.ty < plate.b + GAP && p.ty + p.ch > plate.t - GAP) {
+        // Row crosses the plate's screen box: guarantee horizontal clearance.
+        const clash = p.tx < plate.r + GAP && p.tx + p.cw > plate.l - GAP;
+        if (clash) {
+          const leftX = plate.l - GAP - p.cw;
+          const rightX = plate.r + GAP;
+          const leftOk = leftX >= safe.x + 2;
+          const rightOk = rightX + p.cw <= safeRight - 2;
+          if (leftOk && (!rightOk || Math.abs(leftX - p.tx) <= Math.abs(rightX - p.tx))) p.tx = leftX;
+          else if (rightOk) p.tx = rightX;
+          else {
+            p.chip.hidden = true;
+            continue;
+          }
+        }
       }
       p.chip.style.transform = `translate(${p.tx.toFixed(1)}px, ${p.ty.toFixed(1)}px)`;
     }

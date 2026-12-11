@@ -44,6 +44,34 @@ function overlaps(
   return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 }
 
+type Box = { x: number; y: number; width: number; height: number };
+
+function intersects(a: Box, b: Box, gap: number): boolean {
+  return (
+    a.x < b.x + b.width + gap &&
+    a.x + a.width + gap > b.x &&
+    a.y < b.y + b.height + gap &&
+    a.y + a.height + gap > b.y
+  );
+}
+
+async function visibleChipBoxes(page: Page): Promise<Box[]> {
+  return page.locator('.band-chip:not([hidden])').evaluateAll((els) =>
+    els.map((el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.x, y: r.y, width: r.width, height: r.height };
+    }),
+  );
+}
+
+/** Cutaway plate's projected screen bbox (8 box corners), in viewport px. */
+async function plateViewportRect(page: Page): Promise<Box | null> {
+  const r = await page.evaluate(() => window.__towerCutawayScreenRect?.() ?? null);
+  const canvas = await page.locator('#tower-canvas').boundingBox();
+  if (!r || !canvas) return null;
+  return { x: r.x + canvas.x, y: r.y + canvas.y, width: r.width, height: r.height };
+}
+
 test.describe('framing: cutaway stays in frame and clear of HUD', () => {
   for (const level of FLOORS) {
     test(`floor ${level} cutaway fully visible, clear of HUD`, async ({ page }) => {
@@ -82,7 +110,8 @@ test.describe('framing: cutaway stays in frame and clear of HUD', () => {
     });
   }
 
-  test('exploded: all 9 band labels visible and clear of HUD', async ({ page }) => {    await page.goto('/?debug=1#mode=exploded&explode=1');
+  test('exploded: all 9 band labels visible and clear of HUD', async ({ page }) => {
+    await page.goto('/?debug=1#mode=exploded&explode=1');
     await page.waitForFunction(() => window.__tower !== undefined);
     await settle(page);
 
@@ -103,6 +132,13 @@ test.describe('framing: cutaway stays in frame and clear of HUD', () => {
       }),
     );
     expect(boxes).toHaveLength(9);
+    for (let i = 0; i < boxes.length; i += 1) {
+      for (let j = i + 1; j < boxes.length; j += 1) {
+        const a = boxes[i];
+        const b = boxes[j];
+        if (a && b) expect(intersects(a, b, 2), 'exploded chips closer than 2px').toBe(false);
+      }
+    }
     for (const box of boxes) {
       expect(box.x, 'chip left in canvas').toBeGreaterThanOrEqual(canvas.x - 1);
       expect(box.y, 'chip top in canvas').toBeGreaterThanOrEqual(canvas.y - 1);
@@ -123,24 +159,30 @@ test.describe('framing: cutaway stays in frame and clear of HUD', () => {
       await page.waitForFunction(() => window.__tower !== undefined);
       await settle(page);
 
-      const boxes = await page.locator('.band-chip:not([hidden])').evaluateAll((els) =>
-        els.map((el) => {
-          const r = el.getBoundingClientRect();
-          return { x: r.x, y: r.y, width: r.width, height: r.height };
-        }),
-      );
+      const boxes = await visibleChipBoxes(page);
       for (let i = 0; i < boxes.length; i += 1) {
         const a = boxes[i];
         if (!a) continue;
         for (let j = i + 1; j < boxes.length; j += 1) {
           const b = boxes[j];
           if (!b) continue;
-          const ox = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
-          const oy = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
           expect(
-            ox <= 1 || oy <= 1,
-            `chips overlap in ${hash}: [${a.x},${a.y},${a.width}x${a.height}] vs [${b.x},${b.y},${b.width}x${b.height}]`,
-          ).toBe(true);
+            intersects(a, b, 2),
+            `chips closer than 2px in ${hash}: [${a.x},${a.y},${a.width}x${a.height}] vs [${b.x},${b.y},${b.width}x${b.height}]`,
+          ).toBe(false);
+        }
+      }
+
+      if (hash.startsWith('#mode=floor')) {
+        expect(boxes.length, `some chips visible in ${hash}`).toBeGreaterThan(0);
+        const plate = await plateViewportRect(page);
+        expect(plate, `plate rect in ${hash}`).not.toBeNull();
+        if (!plate) continue;
+        for (const b of boxes) {
+          expect(
+            intersects(b, plate, 0),
+            `chip [${b.x},${b.y},${b.width}x${b.height}] touches cutaway plate [${plate.x},${plate.y},${plate.width}x${plate.height}] in ${hash}`,
+          ).toBe(false);
         }
       }
     }
