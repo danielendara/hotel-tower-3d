@@ -19,30 +19,42 @@ const GLOW_WARM = new THREE.Color(0xffe4c4);
 
 export function slabEdgeMaterial(): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({
-    color: 0x8a9098,
-    metalness: 0.15,
-    roughness: 0.75,
-    flatShading: false,
+    color: 0xd8dce2,
+    metalness: 0.12,
+    roughness: 0.72,
+  });
+}
+
+export function coreVolumeMaterial(): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({
+    color: 0xe8ddd0,
+    emissive: 0xffe8cc,
+    emissiveIntensity: 0.55,
+    metalness: 0.05,
+    roughness: 0.88,
   });
 }
 
 export function facadeGlassMaterial(): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({
-    color: 0x7a90a8,
-    emissive: 0xfff0dc,
-    emissiveIntensity: 0.45,
-    metalness: 0.35,
-    roughness: 0.25,
+    color: 0x8aa0b8,
+    emissive: 0xfff4e6,
+    emissiveIntensity: 0.25,
+    metalness: 0.4,
+    roughness: 0.18,
     transparent: true,
-    opacity: 0.55,
+    opacity: 0.32,
+    depthWrite: true,
   });
 }
 
 export function mechanicalShellMaterial(): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({
-    color: 0x4a5058,
-    metalness: 0.2,
-    roughness: 0.85,
+    color: 0x3a4048,
+    emissive: 0x1a1e22,
+    emissiveIntensity: 0.15,
+    metalness: 0.15,
+    roughness: 0.92,
   });
 }
 
@@ -59,6 +71,14 @@ export function groundMaterial(): THREE.MeshStandardMaterial {
     color: 0xd8dce0,
     metalness: 0,
     roughness: 0.95,
+  });
+}
+
+export function plinthMaterial(): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({
+    color: 0xc8ccd0,
+    metalness: 0.08,
+    roughness: 0.9,
   });
 }
 

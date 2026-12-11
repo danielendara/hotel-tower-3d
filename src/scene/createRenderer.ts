@@ -44,7 +44,7 @@ export function createRenderer(canvas: HTMLCanvasElement): RendererContext {
   renderer.setClearColor(SKY_BOTTOM.getHex(), 1);
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(SKY_BOTTOM.getHex(), 60, 220);
+  scene.fog = new THREE.Fog(SKY_BOTTOM.getHex(), 180, 2800);
 
   const hemi = new THREE.HemisphereLight(SKY_TOP.getHex(), SKY_BOTTOM.getHex(), 0.55);
   scene.add(hemi);

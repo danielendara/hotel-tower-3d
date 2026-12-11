@@ -1,5 +1,6 @@
 import { buildTower } from './scene/buildTower';
 import { createCameraRig } from './scene/createCamera';
+import { fitCameraToTower } from './scene/fitCamera';
 import { createRenderer } from './scene/createRenderer';
 import { mountFallback } from './ui/fallback';
 import { attachKeyboardNav } from './ui/keyboard';
@@ -42,13 +43,17 @@ function boot(): void {
   }
 
   const ctx = createRenderer(canvas);
-  const { root: tower, heightM, boundsRadius } = buildTower();
+  const { root: tower, heightM, bounds } = buildTower();
   ctx.scene.add(tower);
 
-  const rig = createCameraRig({ canvas, towerHeightM: heightM, boundsRadius });
+  const rig = createCameraRig({ canvas, towerHeightM: heightM });
   const { camera, controls } = rig;
 
   let animationFrame = 0;
+  let cameraFramed = false;
+  let lastFramedAspect = 0;
+  let dampFramesRemaining = 0;
+  let suppressChangePaint = false;
 
   function sizeFromContainer(): { w: number; h: number } {
     const rect = container.getBoundingClientRect();
@@ -58,43 +63,118 @@ function boot(): void {
     };
   }
 
+  function applyCameraFit(aspect: number): void {
+    suppressChangePaint = true;
+    fitCameraToTower(camera, controls, bounds, aspect);
+    suppressChangePaint = false;
+    cameraFramed = true;
+    lastFramedAspect = aspect;
+  }
+
+  function ensureCameraFrame(): void {
+    const { w, h } = sizeFromContainer();
+    if (h < 80) return;
+    applyCameraFit(w / h);
+  }
+
   function paint(): void {
     const { w, h } = sizeFromContainer();
+    if (h < 80) return;
     ctx.applySize(w, h);
-    camera.aspect = w / h;
+    const aspect = w / h;
+    const aspectBucket =
+      aspect < 0.85 ? 'portrait' : aspect > 1.25 ? 'landscape' : 'square';
+    const lastBucket = cameraFramed
+      ? (lastFramedAspect < 0.85
+          ? 'portrait'
+          : lastFramedAspect > 1.25
+            ? 'landscape'
+            : 'square')
+      : '';
+    if (!cameraFramed || aspectBucket !== lastBucket) {
+      applyCameraFit(aspect);
+    }
+    camera.aspect = aspect;
     camera.updateProjectionMatrix();
+    rig.clampTarget();
     ctx.render(camera);
   }
 
-  function frame(): void {
-    const needsMore = rig.update();
+  function scheduleDamp(frames: number): void {
+    if (!controls.enableDamping) return;
+    dampFramesRemaining = Math.max(dampFramesRemaining, frames);
+    if (animationFrame === 0) {
+      animationFrame = requestAnimationFrame(dampFrame);
+    }
+  }
+
+  function dampFrame(): void {
+    rig.update();
     paint();
-    if (needsMore) {
-      animationFrame = requestAnimationFrame(frame);
+    dampFramesRemaining -= 1;
+    if (dampFramesRemaining > 0) {
+      animationFrame = requestAnimationFrame(dampFrame);
     } else {
       animationFrame = 0;
     }
   }
 
-  function requestPaint(): void {
-    if (animationFrame !== 0) return;
-    animationFrame = requestAnimationFrame(frame);
+  function kickoff(): void {
+    const { h } = sizeFromContainer();
+    if (h < 80) {
+      requestAnimationFrame(kickoff);
+      return;
+    }
+    ensureCameraFrame();
+    paint();
   }
 
-  controls.addEventListener('change', requestPaint);
-  attachKeyboardNav({ canvas, camera, controls, onInteract: requestPaint });
+  controls.addEventListener('change', () => {
+    if (suppressChangePaint) return;
+    paint();
+  });
+  controls.addEventListener('end', () => {
+    scheduleDamp(72);
+  });
+  attachKeyboardNav({
+    canvas,
+    camera,
+    controls,
+    onInteract: () => {
+      paint();
+      scheduleDamp(48);
+    },
+  });
 
+  let resizeDebounce: ReturnType<typeof setTimeout> | undefined;
+  let layoutSettled = false;
+  const onViewportResize = (): void => {
+    if (resizeDebounce) clearTimeout(resizeDebounce);
+    resizeDebounce = setTimeout(() => {
+      resizeDebounce = undefined;
+      const dprChanged = ctx.refreshPixelRatio();
+      if (dprChanged) {
+        const { w, h } = sizeFromContainer();
+        if (h >= 80) ctx.applySize(w, h);
+      }
+      paint();
+    }, 120);
+  };
   const resizeObserver = new ResizeObserver(() => {
-    const dprChanged = ctx.refreshPixelRatio();
-    if (dprChanged) {
-      ctx.applySize(sizeFromContainer().w, sizeFromContainer().h);
+    const { h } = sizeFromContainer();
+    if (!layoutSettled && h >= 80) {
+      layoutSettled = true;
+      resizeObserver.unobserve(container);
+      onViewportResize();
+      return;
     }
-    requestPaint();
+    if (layoutSettled) onViewportResize();
   });
   resizeObserver.observe(container);
+  window.addEventListener('resize', onViewportResize);
 
   window.matchMedia('(resolution)').addEventListener?.('change', () => {
-    if (ctx.refreshPixelRatio()) requestPaint();
+    if (ctx.refreshPixelRatio()) paint();
   });
 
   if (shouldExposeDebug()) {
@@ -107,7 +187,7 @@ function boot(): void {
     });
   }
 
-  requestPaint();
+  kickoff();
 }
 
 boot();

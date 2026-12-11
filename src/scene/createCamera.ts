@@ -13,29 +13,21 @@ export interface CameraRig {
 export interface CameraRigOptions {
   canvas: HTMLCanvasElement;
   towerHeightM: number;
-  boundsRadius: number;
 }
 
-const TARGET_CLAMP = 8;
+const TARGET_CLAMP = 10;
 
 export function createCameraRig(options: CameraRigOptions): CameraRig {
-  const { canvas, towerHeightM, boundsRadius } = options;
-  const camera = new THREE.PerspectiveCamera(48, 1, 0.5, 400);
-  const eye = towerHeightM * 0.55;
-  camera.position.set(boundsRadius * 1.1, eye, boundsRadius * 1.35);
+  const { canvas, towerHeightM } = options;
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.5, 2000);
+  camera.position.set(40, towerHeightM * 0.45, 70);
 
   const controls = new OrbitControls(camera, canvas);
-  controls.target.set(0, towerHeightM * 0.42, 0);
+  controls.target.set(0, towerHeightM * 0.48, 0);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
-  controls.minDistance = boundsRadius * 0.65;
-  controls.maxDistance = boundsRadius * 2.4;
-  controls.minPolarAngle = 0.12;
-  controls.maxPolarAngle = Math.PI / 2 - 0.06;
   controls.enablePan = true;
   controls.screenSpacePanning = true;
-  controls.maxAzimuthAngle = Infinity;
-  controls.minAzimuthAngle = -Infinity;
 
   const reducedMotionMq = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -54,13 +46,11 @@ export function createCameraRig(options: CameraRigOptions): CameraRig {
     controls.target.x = THREE.MathUtils.clamp(controls.target.x, -TARGET_CLAMP, TARGET_CLAMP);
     controls.target.y = THREE.MathUtils.clamp(
       controls.target.y,
-      towerHeightM * 0.15,
-      towerHeightM * 0.85,
+      towerHeightM * 0.12,
+      towerHeightM * 0.88,
     );
     controls.target.z = THREE.MathUtils.clamp(controls.target.z, -TARGET_CLAMP, TARGET_CLAMP);
   }
-
-  controls.addEventListener('change', clampTarget);
 
   function update(): boolean {
     clampTarget();
