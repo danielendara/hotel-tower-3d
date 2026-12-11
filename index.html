@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Theoretical 50-floor hotel tower — interactive 3D architectural maquette" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Hotel Tower 3D</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header class="site-header">
+        <h1 class="site-title">Hotel Tower</h1>
+        <p class="site-subtitle">Theoretical 50-floor maquette</p>
+      </header>
+      <main id="main" class="main">
+        <div id="view-root" class="view-root">
+          <canvas id="tower-canvas" class="tower-canvas" tabindex="0" aria-label="3D hotel tower; use arrow keys to orbit and plus or minus to zoom when focused"></canvas>
+          <div id="fallback-root" class="fallback-root" hidden></div>
+        </div>
+      </main>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
