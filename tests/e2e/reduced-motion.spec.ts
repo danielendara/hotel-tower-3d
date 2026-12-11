@@ -6,8 +6,8 @@ test.use({ reducedMotion: 'reduce' });
 test('reduced motion: explode + isolate settle instantly and stay correct', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(String(err)));
-  await page.goto('/');
-  await page.waitForFunction(() => (window as unknown as { __tower?: unknown }).__tower !== undefined);
+  await page.goto('/?debug=1');
+  await page.waitForFunction(() => window.__tower !== undefined);
 
   const toggle = page.locator('#drawer-toggle');
   if (await toggle.isVisible() && (await toggle.getAttribute('aria-expanded')) !== 'true') {
@@ -17,33 +17,20 @@ test('reduced motion: explode + isolate settle instantly and stay correct', asyn
   await page.locator('#explode').fill('100');
   // No 750ms tween: end state must already hold almost immediately.
   await page.waitForTimeout(300);
-  const mode = await page.evaluate(
-    () => (window as unknown as { __tower: { getState(): { mode: string } } }).__tower.getState().mode,
-  );
+  const mode = await page.evaluate(() => window.__tower?.getState().mode);
   expect(mode).toBe('exploded');
 
   await page.locator('#floor').fill('12');
   await page.waitForTimeout(300);
-  const state = await page.evaluate(
-    () =>
-      (
-        window as unknown as {
-          __tower: { getState(): { mode: string; selectedFloor: number | null } };
-        }
-      ).__tower.getState(),
-  );
-  expect(state.mode).toBe('floorIsolate');
-  expect(state.selectedFloor).toBe(12);
+  const state = await page.evaluate(() => window.__tower?.getState());
+  expect(state?.mode).toBe('floorIsolate');
+  expect(state?.selectedFloor).toBe(12);
   await expect(page.locator('#floor-info')).toBeVisible();
 
   // Idle afterwards: no continuous animation frames.
-  const a = await page.evaluate(
-    () => (window as unknown as { __tower: { renderCount: number } }).__tower.renderCount,
-  );
+  const a = await page.evaluate(() => window.__tower?.getRenderCount() ?? 0);
   await page.waitForTimeout(1500);
-  const b = await page.evaluate(
-    () => (window as unknown as { __tower: { renderCount: number } }).__tower.renderCount,
-  );
+  const b = await page.evaluate(() => window.__tower?.getRenderCount() ?? 0);
   expect(b - a).toBe(0);
   expect(errors).toEqual([]);
 });

@@ -1,5 +1,6 @@
 // mode-state.ts — Phase 2 mode state machine + URL hash sync.
 // Pure module: no Three.js import. Typed reducer + bidirectional hash codec.
+import { ALL_BANDS, expectedBandForLevel, FLOOR_COUNT } from './data/tower-manifest';
 
 export type Mode = 'overview' | 'exploded' | 'floorIsolate';
 
@@ -26,9 +27,16 @@ export type ViewAction =
   | { type: 'ESC' }
   | { type: 'HASH_RESTORE'; hash: string };
 
+export const BAND_ORDER: readonly string[] = ALL_BANDS;
+
+export function bandIndexForLevel(level: number): number {
+  const idx = ALL_BANDS.indexOf(expectedBandForLevel(level));
+  return idx < 0 ? 0 : idx;
+}
+
 export function clampLevel(level: number): number {
   if (!Number.isFinite(level)) return 1;
-  return Math.min(50, Math.max(1, Math.round(level)));
+  return Math.min(FLOOR_COUNT, Math.max(1, Math.round(level)));
 }
 
 export function clampExplodeT(value: number): number {

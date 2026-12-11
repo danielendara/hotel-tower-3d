@@ -1,16 +1,13 @@
-import { defineConfig } from 'vitest/config';
+import { defineConfig } from 'vite';
 
 export default defineConfig({
   build: {
     target: 'es2022',
-    minify: 'esbuild',
     sourcemap: false,
-    cssCodeSplit: true,
-    assetsInlineLimit: 4096,
-    chunkSizeWarningLimit: 600,
-  },
-  test: {
-    environment: 'node',
-    include: ['src/**/*.test.ts'],
+    rollupOptions: {
+      output: {
+        manualChunks: undefined,
+      },
+    },
   },
 });

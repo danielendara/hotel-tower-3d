@@ -7,35 +7,29 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'"
     />
-    <meta
-      name="description"
-      content="Interactive 3D exploded view of a theoretical 50-floor hotel tower. Orbit, explode the bands, and inspect any floor cutaway."
-    />
-    <title>Hotel Tower 3D — Theoretical 50-Floor Exploded View</title>
+    <meta name="description" content="Theoretical 50-floor hotel tower — interactive 3D architectural maquette with exploded band view and floor cutaways" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Hotel Tower 3D</title>
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
     <div id="app">
-      <main id="viewport">
-        <canvas id="scene" tabindex="0" aria-label="3D hotel tower. Focus, then use arrow keys to orbit and plus or minus to zoom."></canvas>
-        <div id="band-labels" aria-hidden="true"></div>
-        <section id="fallback" hidden>
-          <h1>Hotel Tower 3D</h1>
-          <p>
-            WebGL is unavailable in this browser, so the interactive 3D tower cannot start.
-            The theoretical 50-floor program is listed below.
-          </p>
-          <ol id="floor-list"></ol>
-        </section>
+      <header class="site-header">
+        <h1 class="site-title">Hotel Tower</h1>
+        <p class="site-subtitle">Theoretical 50-floor maquette</p>
+      </header>
+      <main id="main" class="main">
+        <div id="view-root" class="view-root">
+          <canvas id="tower-canvas" class="tower-canvas" tabindex="0" aria-label="3D hotel tower; use arrow keys to orbit and plus or minus to zoom when focused"></canvas>
+          <div id="band-labels" aria-hidden="true"></div>
+          <div id="fallback-root" class="fallback-root" hidden></div>
+        </div>
       </main>
       <aside id="hud" aria-label="Tower controls">
         <button id="drawer-toggle" aria-expanded="true" aria-controls="hud-body">
           <span aria-hidden="true">⋯</span> Tower controls
         </button>
         <div id="hud-body">
-          <h1>Hotel Tower 3D</h1>
-          <p class="tagline">Theoretical 50-floor maquette</p>
-
           <section aria-label="View mode">
             <div class="segmented" role="group" aria-label="View mode">
               <button type="button" data-mode="overview" aria-pressed="true">Overview</button>

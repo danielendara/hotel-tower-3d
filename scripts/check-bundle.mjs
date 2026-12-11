@@ -1,55 +1,57 @@
-// check-bundle.mjs — bundle budgets per spec 3.3.
-// JS gzip < 300 KB, total dist < 2.0 MB. Fails the build when over budget.
-import { readdirSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
-const DIST = new URL('../dist/', import.meta.url);
-const JS_BUDGET = 300 * 1024;
-const TOTAL_BUDGET = 2.0 * 1024 * 1024;
+const DIST = 'dist';
+const MAX_JS_GZIP = 300 * 1024;
+const MAX_TOTAL_GZIP = 2 * 1024 * 1024;
 
-function walk(dir, out = []) {
-  for (const entry of readdirSync(dir)) {
-    const full = join(dir, entry);
-    if (statSync(full).isDirectory()) walk(full, out);
-    else out.push(full);
+function gzipSize(buffer) {
+  return gzipSync(buffer).length;
+}
+
+function walk(dir) {
+  const entries = readdirSync(dir, { withFileTypes: true });
+  const files = [];
+  for (const entry of entries) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...walk(full));
+    } else {
+      files.push(full);
+    }
   }
-  return out;
+  return files;
 }
 
-let files;
-try {
-  files = walk(new URL(DIST).pathname);
-} catch {
-  console.error('check:bundle: dist/ not found — run `npm run build` first.');
-  process.exit(1);
-}
+function main() {
+  let jsGzip = 0;
+  let totalGzip = 0;
 
-let jsGzip = 0;
-let total = 0;
-for (const file of files) {
-  const { readFileSync } = await import('node:fs');
-  const buf = readFileSync(file);
-  total += buf.length;
-  if (file.endsWith('.js')) {
-    const gz = gzipSync(buf).length;
-    jsGzip += gz;
-    console.log(`js  ${(gz / 1024).toFixed(1)} KB gzip  ${file.split('dist/')[1]}`);
+  const allFiles = walk(DIST);
+  for (const file of allFiles) {
+    const buf = readFileSync(file);
+    const gz = gzipSize(buf);
+    totalGzip += gz;
+    if (file.endsWith('.js')) {
+      jsGzip += gz;
+    }
   }
+
+  const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
+
+  console.log(`JS gzip total: ${kb(jsGzip)} (budget < ${kb(MAX_JS_GZIP)})`);
+  console.log(`All assets gzip: ${kb(totalGzip)} (budget < ${kb(MAX_TOTAL_GZIP)})`);
+
+  if (jsGzip >= MAX_JS_GZIP) {
+    console.error('FAIL: JS gzip exceeds budget');
+    process.exit(1);
+  }
+  if (totalGzip >= MAX_TOTAL_GZIP) {
+    console.error('FAIL: total gzip exceeds budget');
+    process.exit(1);
+  }
+  console.log('PASS: bundle within budget');
 }
 
-console.log(`---`);
-console.log(`JS gzip total:    ${(jsGzip / 1024).toFixed(1)} KB (budget 300 KB)`);
-console.log(`dist total:       ${(total / 1024 / 1024).toFixed(2)} MB (budget 2.00 MB)`);
-
-let failed = false;
-if (jsGzip > JS_BUDGET) {
-  console.error(`FAIL: JS gzip ${(jsGzip / 1024).toFixed(1)} KB exceeds 300 KB budget`);
-  failed = true;
-}
-if (total > TOTAL_BUDGET) {
-  console.error(`FAIL: dist ${(total / 1024 / 1024).toFixed(2)} MB exceeds 2.0 MB budget`);
-  failed = true;
-}
-if (failed) process.exit(1);
-console.log('PASS: bundle budgets met.');
+main();

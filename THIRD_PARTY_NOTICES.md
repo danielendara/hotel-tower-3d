@@ -1,10 +1,11 @@
 # Third-party notices
 
-All tower geometry is procedural and original to this repo (no downloaded
-models, textures, HDRIs, fonts, or icons). System font stack and inline SVG
-only.
+Runtime dependencies and their licenses:
 
-## Runtime dependencies
+| Package | Version | License |
+|---------|---------|---------|
+| three | (see package-lock.json) | MIT |
 
-- `three` — MIT License, Copyright (c) 2010-2026 three.js authors.
-  https://github.com/mrdoob/three.js — 3D rendering and OrbitControls addon.
+Development-only tooling (not shipped in the production bundle) includes Vite, TypeScript, ESLint, Vitest, Playwright, and related packages; see `package-lock.json` for exact versions and SPDX identifiers.
+
+UI uses the system font stack only; no downloaded fonts or icon fonts.

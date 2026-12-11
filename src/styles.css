@@ -1,53 +1,155 @@
-/* Hotel Tower 3D — plain DOM HUD + fullscreen canvas.
-   Invariants: definite viewport height (100dvh), zero page overflow,
-   visible focus rings, CSP-safe (no inline styles needed anywhere). */
-
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
 html,
 body {
   margin: 0;
-  padding: 0;
+  height: 100%;
   height: 100dvh;
   overflow: hidden;
-  background: #0d1622;
-  color: #eef2f7;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    Ubuntu,
+    Cantarell,
+    'Noto Sans',
+    sans-serif;
+  background: linear-gradient(180deg, #a8c4e8 0%, #e8eef5 55%, #d8dce0 100%);
+  color: #1a2430;
 }
 
 #app {
+  height: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
   display: flex;
-  height: 100dvh;
+  flex-direction: column;
   overflow: hidden;
 }
 
-#viewport {
+.site-header {
+  flex: 0 0 auto;
+  padding: 0.75rem 1rem 0.25rem;
+  text-align: center;
+}
+
+.site-title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.site-subtitle {
+  margin: 0.25rem 0 0;
+  font-size: 0.8125rem;
+  opacity: 0.75;
+}
+
+.main {
+  flex: 1;
+  min-height: 0;
   position: relative;
-  flex: 1 1 auto;
-  min-width: 0;
-  height: 100dvh;
-  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 0 0.5rem 0.5rem;
 }
 
-#scene {
+.view-root {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #e8eef5;
+  box-shadow: 0 4px 24px rgba(26, 36, 48, 0.12);
+}
+
+.tower-canvas {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
   touch-action: none;
+  outline: none;
+  border: none;
 }
 
-#scene[hidden] {
+.tower-canvas:focus-visible {
+  outline: 4px solid #ea580c;
+  outline-offset: -4px;
+  box-shadow:
+    inset 0 0 0 2px #ffffff,
+    inset 0 0 0 6px #1d4ed8;
+}
+
+.tower-canvas.is-hidden {
   display: none;
 }
 
-#scene:focus-visible,
-button:focus-visible,
-input:focus-visible {
-  outline: 3px solid #ffd166;
-  outline-offset: 2px;
+.fallback-root {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
 }
+
+.fallback-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  padding: 1rem;
+}
+
+@media (min-width: 768px) {
+  .fallback-layout {
+    grid-template-columns: minmax(140px, 200px) 1fr;
+    align-items: start;
+  }
+}
+
+.fallback-poster {
+  display: flex;
+  justify-content: center;
+}
+
+.poster-svg {
+  width: 100%;
+  max-width: 200px;
+  height: auto;
+}
+
+.fallback-floors h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.floor-list {
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  columns: 1;
+}
+
+@media (min-width: 480px) {
+  .floor-list {
+    columns: 2;
+  }
+}
+
+.floor-level {
+  font-weight: 600;
+  margin-right: 0.25rem;
+}
+
+/* ---- Phase 2 HUD: overlay rail (desktop) / bottom drawer (mobile).
+   Absolutely positioned so the Phase 1 canvas layout is never disturbed. */
 
 #band-labels {
   position: absolute;
@@ -63,59 +165,43 @@ input:focus-visible {
   padding: 2px 8px;
   font-size: 12px;
   white-space: nowrap;
-  color: #0d1622;
-  background: rgb(238 242 247 / 0.92);
+  color: #1a2430;
+  background: rgb(255 255 255 / 0.92);
   border: 2px solid #fff;
   border-radius: 999px;
+  box-shadow: 0 1px 4px rgb(26 36 48 / 0.25);
 }
 
-#fallback {
-  position: absolute;
-  inset: 0;
-  overflow-y: auto;
-  padding: 24px;
-  background: #0d1622;
-}
-
-#fallback ol {
-  columns: 2;
-  font-size: 14px;
-}
-
-/* Desktop: clean left rail. */
 #hud {
-  flex: 0 0 320px;
-  height: 100dvh;
+  position: fixed;
+  z-index: 10;
+  left: 12px;
+  top: 76px;
+  width: 300px;
+  max-height: calc(100dvh - 100px);
   overflow-y: auto;
-  padding: 16px;
-  background: #111c2a;
-  border-left: 1px solid #2b3b52;
-  order: -1;
-  border-left: none;
-  border-right: 1px solid #2b3b52;
-}
-
-#hud h1 {
-  margin: 0;
-  font-size: 20px;
-}
-
-.tagline {
-  margin: 4px 0 16px;
-  color: #9db0c7;
-  font-size: 13px;
-}
-
-#hud section {
-  margin-bottom: 16px;
+  padding: 14px 16px;
+  background: #ffffff;
+  color: #1a2430;
+  border: 1px solid #c3cfdb;
+  border-radius: 12px;
+  box-shadow: 0 8px 28px rgb(26 36 48 / 0.18);
 }
 
 #hud h2 {
   margin: 0 0 8px;
-  font-size: 14px;
+  font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: #9db0c7;
+  color: #5b6b7e;
+}
+
+#hud section {
+  margin-bottom: 14px;
+}
+
+#hud section:last-child {
+  margin-bottom: 0;
 }
 
 .segmented {
@@ -127,50 +213,56 @@ input:focus-visible {
   flex: 1;
 }
 
-button {
+#hud button {
   padding: 8px 12px;
-  color: #eef2f7;
-  background: #22334a;
-  border: 1px solid #3b5375;
+  color: #1a2430;
+  background: #e4eaf1;
+  border: 1px solid #b9c6d4;
   border-radius: 8px;
   font-size: 14px;
   cursor: pointer;
 }
 
-button:hover {
-  background: #2c425f;
+#hud button:hover {
+  background: #d5dfe9;
 }
 
-button.active {
+#hud button.active {
   background: #c98f3d;
   border-color: #c98f3d;
   color: #14100a;
   font-weight: 600;
 }
 
-label {
+#hud button:focus-visible,
+#hud input:focus-visible {
+  outline: 3px solid #1d4ed8;
+  outline-offset: 2px;
+}
+
+#hud label {
   display: flex;
   justify-content: space-between;
   font-size: 14px;
   margin-bottom: 4px;
 }
 
-input[type="range"] {
+#hud input[type='range'] {
   width: 100%;
-  accent-color: #ffd166;
+  accent-color: #b97a1f;
   min-height: 32px;
 }
 
 #floor-info {
-  padding: 12px;
-  background: #1a2740;
-  border: 1px solid #3b5375;
+  padding: 10px 12px;
+  background: #eef3f8;
+  border: 1px solid #b9c6d4;
   border-radius: 10px;
 }
 
 #floor-info h2 {
-  color: #eef2f7;
-  font-size: 16px;
+  color: #1a2430;
+  font-size: 15px;
   text-transform: none;
   letter-spacing: 0;
 }
@@ -178,7 +270,7 @@ input[type="range"] {
 #floor-meta {
   margin: 4px 0 8px;
   font-size: 13px;
-  color: #c4d2e4;
+  color: #3d4c5e;
 }
 
 #floor-features {
@@ -192,14 +284,15 @@ input[type="range"] {
   padding: 0;
   list-style: none;
   font-size: 13px;
-  color: #c4d2e4;
+  color: #3d4c5e;
+  columns: 1;
 }
 
 #band-list li {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 3px 0;
+  padding: 2px 0;
 }
 
 #band-list i {
@@ -217,30 +310,25 @@ input[type="range"] {
 
 .hint {
   font-size: 12px;
-  color: #8ea2bb;
+  color: #5b6b7e;
   line-height: 1.5;
 }
 
 #drawer-toggle {
   display: none;
   width: 100%;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
-/* Mobile: compact collapsible bottom panel, collapsed by default in Overview. */
+/* Mobile: compact collapsible bottom drawer, collapsed by default in Overview. */
 @media (max-width: 767px) {
-  #app {
-    flex-direction: column;
-  }
-
   #hud {
-    order: 0;
-    flex: none;
-    width: 100%;
-    height: auto;
+    left: 8px;
+    right: 8px;
+    top: auto;
+    bottom: 8px;
+    width: auto;
     max-height: 46dvh;
-    border-right: none;
-    border-top: 1px solid #2b3b52;
     padding: 10px 12px;
   }
 
@@ -254,11 +342,6 @@ input[type="range"] {
 
   #hud.collapsed {
     max-height: none;
-  }
-
-  #viewport {
-    flex: 1 1 auto;
-    min-height: 0;
   }
 
   .band-chip {

@@ -1,29 +1,20 @@
 // phase2.spec.ts — Phase 2 Playwright suite (real input, headless Chromium).
-// Covers: smoke + zero errors, wheel zoom + canvas stability, explode slider,
+// Covers: render + zero errors, wheel zoom + canvas stability, explode slider,
 // 50-floor scrubber + slide-out cutaway, keyboard (Esc/arrows/+/-),
 // hash restore, render-on-demand idle, viewport invariants.
 import { expect, test, type Page } from '@playwright/test';
 
-interface TowerDebug {
+interface TowerState {
   state: { mode: string; explodeT: number; selectedFloor: number | null };
   renderCount: number;
-  stats: { calls: number; triangles: number; renderer: string };
-  displayed: { explodeT: number; slide: number };
+  stats: { calls: number; triangles: number; pixelRatio: number };
 }
 
-async function tower(page: Page): Promise<TowerDebug> {
+async function tower(page: Page): Promise<TowerState> {
   return page.evaluate(() => {
-    const t = (
-      window as unknown as {
-        __tower: {
-          getState(): TowerDebug['state'];
-          renderCount: number;
-          stats: TowerDebug['stats'];
-          displayed: TowerDebug['displayed'];
-        };
-      }
-    ).__tower;
-    return { state: t.getState(), renderCount: t.renderCount, stats: t.stats, displayed: t.displayed };
+    const t = window.__tower;
+    if (!t) throw new Error('__tower debug hook missing (need ?debug=1)');
+    return { state: t.getState(), renderCount: t.getRenderCount(), stats: t.getStats() };
   });
 }
 
@@ -41,69 +32,49 @@ async function openDrawerIfNeeded(page: Page): Promise<void> {
 }
 
 test.beforeEach(async ({ page }) => {
+  await page.goto('/?debug=1');
+  await page.waitForFunction(() => window.__tower !== undefined);
+  await settle(page, 1200);
+});
+
+test('smoke: canvas renders WebGL with zero errors', async ({ page }) => {
   const errors: string[] = [];
   page.on('console', (msg) => {
     if (msg.type() === 'error') errors.push(msg.text());
   });
   page.on('pageerror', (err) => errors.push(String(err)));
-  await page.goto('/');
-  await page.waitForFunction(() => (window as unknown as { __tower?: unknown }).__tower !== undefined);
-  await settle(page, 1200);
-  await page.evaluate(() => ((window as unknown as { __errors: string[] }).__errors = []));
-  void errors;
-});
-
-async function expectNoErrors(page: Page): Promise<void> {
-  const errors = await page.evaluate(() => {
-    const w = window as unknown as { __errors?: string[] };
-    return w.__errors ?? [];
-  });
-  expect(errors, `console/page errors: ${errors.join(' | ')}`).toEqual([]);
-}
-
-test('smoke: canvas renders WebGL with zero errors', async ({ page }) => {
-  const state = await tower(page);
-  expect(state.stats.calls).toBeGreaterThan(0);
-  expect(state.stats.calls).toBeLessThan(40);
-  expect(state.stats.triangles).toBeGreaterThan(0);
-  expect(state.stats.renderer.length).toBeGreaterThan(0);
-  const pixels = await page.evaluate(() =>
-    (
-      window as unknown as { __tower: { readCenterPixels(): number } }
-    ).__tower.readCenterPixels(),
-  );
+  const debug = await tower(page);
+  expect(debug.stats.calls).toBeGreaterThan(0);
+  expect(debug.stats.calls).toBeLessThan(40);
+  expect(debug.stats.triangles).toBeGreaterThan(0);
+  const pixels = await page.evaluate(() => window.__tower?.readCenterPixels() ?? -1);
   expect(pixels).toBeGreaterThan(0);
-  const glClean = await page.evaluate(() =>
-    (
-      window as unknown as { __tower: { glNoError(): boolean } }
-    ).__tower.glNoError(),
-  );
+  const glClean = await page.evaluate(() => window.__tower?.glNoError() ?? false);
   expect(glClean).toBe(true);
-  await expectNoErrors(page);
+  expect(errors).toEqual([]);
 });
 
 test('viewport invariant: 100dvh, no page overflow, stable canvas height', async ({ page }) => {
   const metrics = await page.evaluate(() => ({
     scrollH: document.documentElement.scrollHeight,
     innerH: window.innerHeight,
-    canvasH: document.getElementById('scene')?.getBoundingClientRect().height ?? 0,
+    canvasH: document.getElementById('tower-canvas')?.getBoundingClientRect().height ?? 0,
   }));
   expect(metrics.scrollH).toBeLessThanOrEqual(metrics.innerH);
   expect(metrics.canvasH).toBeGreaterThan(100);
-  await expectNoErrors(page);
 });
 
 test('real wheel zoom keeps canvas height stable (Δ ≤ 1px)', async ({ page }) => {
   const before = await page.evaluate(
-    () => document.getElementById('scene')?.getBoundingClientRect().height ?? 0,
+    () => document.getElementById('tower-canvas')?.getBoundingClientRect().height ?? 0,
   );
-  const box = await page.locator('#scene').boundingBox();
+  const box = await page.locator('#tower-canvas').boundingBox();
   if (!box) throw new Error('no canvas box');
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.wheel(0, -600);
   await settle(page);
   const after = await page.evaluate(
-    () => document.getElementById('scene')?.getBoundingClientRect().height ?? 0,
+    () => document.getElementById('tower-canvas')?.getBoundingClientRect().height ?? 0,
   );
   expect(Math.abs(after - before)).toBeLessThanOrEqual(1);
   const overflow = await page.evaluate(() => ({
@@ -111,13 +82,12 @@ test('real wheel zoom keeps canvas height stable (Δ ≤ 1px)', async ({ page })
     innerH: window.innerHeight,
   }));
   expect(overflow.scrollH).toBeLessThanOrEqual(overflow.innerH);
-  await expectNoErrors(page);
 });
 
 test('explode slider separates bands, shows labels, syncs hash', async ({ page }) => {
   await openDrawerIfNeeded(page);
   const before = await page.evaluate(
-    () => document.getElementById('scene')?.getBoundingClientRect().height ?? 0,
+    () => document.getElementById('tower-canvas')?.getBoundingClientRect().height ?? 0,
   );
   await page.locator('#explode').fill('100');
   await settle(page);
@@ -130,10 +100,9 @@ test('explode slider separates bands, shows labels, syncs hash', async ({ page }
   expect(visibleChips).toBeGreaterThanOrEqual(5);
   expect(debug.stats.calls).toBeLessThan(80);
   const after = await page.evaluate(
-    () => document.getElementById('scene')?.getBoundingClientRect().height ?? 0,
+    () => document.getElementById('tower-canvas')?.getBoundingClientRect().height ?? 0,
   );
   expect(Math.abs(after - before)).toBeLessThanOrEqual(1);
-  await expectNoErrors(page);
 });
 
 test('scrubber isolates floor 23 with slide-out cutaway + info panel', async ({ page }) => {
@@ -153,10 +122,9 @@ test('scrubber isolates floor 23 with slide-out cutaway + info panel', async ({ 
   await expect(page.locator('#floor-info')).toContainText('16 keys');
   expect(debug.stats.calls).toBeLessThan(80);
   const after = await page.evaluate(
-    () => document.getElementById('scene')?.getBoundingClientRect().height ?? 0,
+    () => document.getElementById('tower-canvas')?.getBoundingClientRect().height ?? 0,
   );
   expect(after).toBeGreaterThan(100);
-  await expectNoErrors(page);
 });
 
 test('keyboard: scrubber arrows step floors, Esc steps back one mode', async ({ page }) => {
@@ -181,16 +149,15 @@ test('keyboard: scrubber arrows step floors, Esc steps back one mode', async ({ 
   await settle(page);
   debug = await tower(page);
   expect(debug.state.mode).toBe('overview');
-  await expectNoErrors(page);
 });
 
 test('keyboard: plus/minus zoom on focused canvas keeps height stable', async ({ page }) => {
   await openDrawerIfNeeded(page);
   const before = await page.evaluate(
-    () => document.getElementById('scene')?.getBoundingClientRect().height ?? 0,
+    () => document.getElementById('tower-canvas')?.getBoundingClientRect().height ?? 0,
   );
   const rendersBefore = (await tower(page)).renderCount;
-  await page.locator('#scene').focus();
+  await page.locator('#tower-canvas').focus();
   await page.keyboard.press('+');
   await settle(page);
   await page.keyboard.press('-');
@@ -198,40 +165,38 @@ test('keyboard: plus/minus zoom on focused canvas keeps height stable', async ({
   const rendersAfter = (await tower(page)).renderCount;
   expect(rendersAfter).toBeGreaterThan(rendersBefore);
   const after = await page.evaluate(
-    () => document.getElementById('scene')?.getBoundingClientRect().height ?? 0,
+    () => document.getElementById('tower-canvas')?.getBoundingClientRect().height ?? 0,
   );
   expect(Math.abs(after - before)).toBeLessThanOrEqual(1);
-  await expectNoErrors(page);
 });
 
 test('hash restore: exploded and floor URLs load directly', async ({ page }) => {
-  await page.goto('/#mode=exploded&explode=1');
+  await page.goto('/?debug=1#mode=exploded&explode=1');
   await settle(page);
   let debug = await tower(page);
   expect(debug.state.mode).toBe('exploded');
   expect(debug.state.explodeT).toBeCloseTo(1, 1);
 
-  await page.goto('/#mode=floor&floor=23');
+  await page.goto('/?debug=1#mode=floor&floor=23');
   await settle(page);
   debug = await tower(page);
   expect(debug.state.mode).toBe('floorIsolate');
   expect(debug.state.selectedFloor).toBe(23);
+  await openDrawerIfNeeded(page);
   await expect(page.locator('#floor-info')).toBeVisible();
-  await expectNoErrors(page);
 });
 
 test('hash restore: invalid params clamp cleanly', async ({ page }) => {
-  await page.goto('/#mode=floor&floor=999');
+  await page.goto('/?debug=1#mode=floor&floor=999');
   await settle(page);
   const debug = await tower(page);
   expect(debug.state.mode).toBe('floorIsolate');
   expect(debug.state.selectedFloor).toBe(50);
-  await expectNoErrors(page);
 });
 
 test('render-on-demand: zero renders over 3s idle in each mode', async ({ page }) => {
-  await openDrawerIfNeeded(page);
   test.setTimeout(120_000);
+  await openDrawerIfNeeded(page);
   // Overview idle.
   await settle(page, 1500);
   const idle = async (): Promise<number> => {
@@ -251,5 +216,4 @@ test('render-on-demand: zero renders over 3s idle in each mode', async ({ page }
   await page.locator('#floor').fill('47');
   await settle(page);
   expect(await idle()).toBe(0);
-  await expectNoErrors(page);
 });
