@@ -70,7 +70,7 @@ npm run test:e2e      # Playwright, desktop 1440x900 + mobile 390x844 (SwiftShad
 - `src/ui/`: keyboard navigation, `announce` (live-region text), `sheet` (bottom-sheet geometry), `fallback` (static view).
 - Pure, unit-tested state: `mode-state.ts` (view reducer and hash codec), `scene-state.ts` (lighting and tour hash), `tour.ts` (tour reducer).
 - `src/main.ts` wires state, scene and the DOM HUD together; `index.html` and `src/styles.css` hold the markup and styles.
-- Static hosting through AWS Amplify (`amplify.jsonc`); production deploys are manual.
+- Static hosting through AWS Amplify (`amplify.jsonc`); production auto-deploys to https://hotel-tower-3d.amplify.app on every push to main; other branches build to the preview environment.
 
 ## Security and privacy
 
