@@ -47,7 +47,7 @@ import { archetypeTint } from './scene/materials';
 export type ViewMode = 'overview';
 
 const TRANSITION_MS = 750;
-const LABEL_ANCHOR_X = 16;
+const LABEL_ANCHOR_X = 28;
 /** Minimum camera elevation (sin of ~35°) when a floor is isolated. */
 const ISOLATE_MIN_ELEVATION = 0.57;
 
@@ -119,7 +119,7 @@ function boot(): void {
     enterStaticFallback(fallbackRoot, { viewRoot: container });
     return;
   }
-  const { root: tower, heightM, bounds } = buildTower();
+  const { root: tower, heightM, bounds, setDusk } = buildTower();
   ctx.scene.add(tower);
 
   const rig = createCameraRig({ canvas, towerHeightM: heightM });
@@ -417,8 +417,8 @@ function boot(): void {
       const spec = TOWER_FLOORS[s.selectedFloor - 1];
       const half = (spec ? spec.heightM : 3.6) / 2 + 10;
       box = new THREE.Box3(
-        new THREE.Vector3(-16, cy - half, -20),
-        new THREE.Vector3(SLIDE_X + 20, cy + half, 20),
+        new THREE.Vector3(-10, cy - half, -23),
+        new THREE.Vector3(SLIDE_X + 28, cy + half, 23),
       );
     } else if (s.mode !== 'overview') {
       const topOff = bandOffsetY(ALL_BANDS.length - 1, explodeT);
@@ -432,7 +432,7 @@ function boot(): void {
     } else {
       box = bounds.box.clone();
     }
-    const safe = safeViewport();
+    const safe = s.mode === 'overview' && !sheetIsExpanded() ? { x: 0, y: 0, w, h } : safeViewport();
     const safeAspect = safe.w / safe.h;
     const center = box.getCenter(new THREE.Vector3());
     const size = box.getSize(new THREE.Vector3());
@@ -453,7 +453,8 @@ function boot(): void {
     }
     const savedT = controls.target.clone();
     const savedP = camera.position.clone();
-    let distance = 1.22 * fitD;
+    let distance = s.mode === 'overview' && !sheetIsExpanded() && lastFit
+      ? lastFit.defaultDistance : 1.22 * fitD;
     let target = center.clone();
     const wantX = safe.x + safe.w / 2;
     const wantY = safe.y + safe.h / 2;
@@ -589,7 +590,7 @@ function boot(): void {
   function applyLighting(mode: Lighting): void {
     lighting = mode;
     ctx.setLighting(mode);
-    if (windowLights) windowLights.visible = mode === 'dusk';
+    setDusk(mode === 'dusk');
   }
 
   function tourStep(action: TourAction): void {
@@ -769,7 +770,9 @@ function boot(): void {
       const cw = chip.offsetWidth || 150;
       const ch = chip.offsetHeight || 22;
       let tx = ax + 10;
-      if (tx + cw > safeRight - 2) tx = ax - 10 - cw;
+      if (tx + cw > safeRight - 2) {
+        tx = state.mode === 'exploded' ? safeRight - 2 - cw : ax - 10 - cw;
+      }
       if (tx < safe.x + 2) tx = ax + 10;
       tx = Math.min(tx, safeRight - 2 - cw);
       tx = Math.max(tx, safe.x + 2);
@@ -960,6 +963,7 @@ function boot(): void {
   function applyCameraFit(aspect: number): FitCameraResult {
     suppressChangePaint = true;
     lastFit = fitCameraToTower(camera, controls, bounds, aspect);
+    camToTarget.copy(controls.target);
     suppressChangePaint = false;
     cameraFramed = true;
     lastFramedAspect = aspect;
@@ -992,7 +996,7 @@ function boot(): void {
     }
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
-    rig.clampTarget();
+    if (!camTweenActive) rig.clampTarget(camToTarget);
     if (explodeRig && explodeRig.needsLayout(displayedExplode, state.selectedFloor)) {
       explodeRig.layout(displayedExplode, state.selectedFloor);
     }
@@ -1019,8 +1023,8 @@ function boot(): void {
   }
 
   function dampFrame(): void {
-    rig.update();
-    paint();
+    // OrbitControls emits change synchronously when the camera moves.
+    if (!rig.update()) dampFramesRemaining = 0;
     dampFramesRemaining -= 1;
     if (dampFramesRemaining > 0) {
       animationFrame = requestAnimationFrame(dampFrame);

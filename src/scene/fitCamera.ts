@@ -21,7 +21,7 @@ export function fitCameraToTower(
   controls: OrbitControls,
   bounds: TowerBounds,
   aspect: number,
-  margin = 1.22,
+  margin = aspect < 0.85 ? 1.33 : 1.22,
 ): FitCameraResult {
   const { box, heightM, maxFootprint } = bounds;
   const center = box.getCenter(new THREE.Vector3());
@@ -44,8 +44,8 @@ export function fitCameraToTower(
 
   controls.target.copy(center);
 
-  const azimuth = 0.62;
-  const polar = 1.05;
+  const azimuth = 0.53;
+  const polar = 1.23;
   const sinP = Math.sin(polar);
   camera.position.set(
     center.x + distance * sinP * Math.sin(azimuth),

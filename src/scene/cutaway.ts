@@ -5,8 +5,10 @@
 import * as THREE from 'three';
 import { TOWER_FLOORS } from '../data/tower-manifest';
 
-export const SLIDE_X = 30;
-const POOL_SIZE = 96;
+import { CORE_WIDTH, footprint, GUEST_BAYS, PODIUM } from './footprint';
+
+export const SLIDE_X = PODIUM.w + 8;
+const POOL_SIZE = 160;
 
 interface Part {
   x: number;
@@ -50,7 +52,8 @@ export function createCutawayShell(): CutawayShell {
   let plateDrop = 0;
 
   function commit(list: Part[], plateT: number): void {
-    const n = Math.min(list.length, POOL_SIZE);
+    const n = list.length;
+    if (n > POOL_SIZE) throw new Error('Cutaway instance pool exhausted');
     for (let i = 0; i < n; i += 1) {
       const p = list[i];
       if (!p) continue;
@@ -62,6 +65,7 @@ export function createCutawayShell(): CutawayShell {
     }
     parts.count = n;
     parts.instanceMatrix.needsUpdate = true;
+    parts.computeBoundingBox();
     if (parts.instanceColor) parts.instanceColor.needsUpdate = true;
   }
 
@@ -69,9 +73,8 @@ export function createCutawayShell(): CutawayShell {
     const spec = TOWER_FLOORS[level - 1];
     if (!spec) return;
     floor = level;
-    const W = 28;
-    const D = 28;
-    const CORE = 7;
+    const { w: W, d: D } = footprint(spec);
+    const CORE = CORE_WIDTH;
     const H = spec.heightM;
     const list: Part[] = [];
     const plateT = 0.45;
@@ -106,13 +109,30 @@ export function createCutawayShell(): CutawayShell {
         else list.push({ x: W / 4, y: H / 2, z: t, sx: W / 2 - CORE / 2, sy: H - 0.6, sz: 0.3, color: wall });
       }
     };
+    if (spec.archetype === 'standardGuest') {
+      // Two rows of keys open onto a circulation loop around the lift core.
+      const pitch = W / GUEST_BAYS;
+      const hall = CORE / 2 + 2;
+      const depth = D / 2 - hall;
+      for (const sign of [-1, 1]) {
+        const z = sign * (hall + depth / 2);
+        for (let i = 0; i < GUEST_BAYS; i++) {
+          const x = (i + 0.5) * pitch - W / 2;
+          const featured = hero && i === GUEST_BAYS - 2 && sign === 1;
+          if (i > 0) {
+            list.push({ x: x - pitch / 2, y: 1.1, z, sx: 0.18, sy: 1.75, sz: depth, color: wall });
+          }
+          list.push({ x: x + 0.55, y: 1.1, z: sign * hall, sx: pitch - 1.1, sy: 1.75, sz: 0.2, color: post });
+          list.push({ x, y: 0.25, z, sx: pitch - 0.22, sy: 0.05, sz: depth - 0.28, color: featured ? '#b8905d' : '#af9880' });
+          if (featured) continue;
+          list.push({ x: x + 0.8, y: 0.65, z: sign * 11.4, sx: 2.1, sy: 0.75, sz: 1.9, color: wall });
+          list.push({ x: x + 0.25, y: 1.05, z: sign * 11.4, sx: 0.82, sy: 0.12, sz: 1.94, color: '#497674' });
+          list.push({ x: x + 0.88, y: 0.86, z: sign * 7.15, sx: 2.4, sy: 1.15, sz: 2.7, color: '#799492' });
+        }
+      }
+    }
     switch (hero ? 'hero' : spec.archetype) {
       case 'hero':
-        break;
-      case 'standardGuest':
-        list.push({ x: 0, y: 1.4, z: -2.2, sx: W - 4, sy: 2.2, sz: 0.3, color: accent });
-        list.push({ x: 0, y: 1.4, z: 2.2, sx: W - 4, sy: 2.2, sz: 0.3, color: accent });
-        dividers(5, true);
         break;
       case 'club':
         list.push({ x: 0, y: 1.4, z: -2.2, sx: W - 4, sy: 2.2, sz: 0.3, color: accent });

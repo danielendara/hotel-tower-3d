@@ -37,7 +37,7 @@ body {
     Cantarell,
     'Noto Sans',
     sans-serif;
-  background: linear-gradient(180deg, #a8c4e8 0%, #e8eef5 55%, #d8dce0 100%);
+  background: #f5f3ed;
   color: #1a2430;
 }
 
@@ -58,9 +58,11 @@ body {
 
 .site-title {
   margin: 0;
+  font-family: Georgia, serif;
   font-size: 1.125rem;
+  text-transform: uppercase;
   font-weight: 600;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.18em;
 }
 
 .site-subtitle {
@@ -200,7 +202,7 @@ body {
   white-space: nowrap;
   color: #ffffff;
   background: rgb(26 36 48 / 0.92);
-  border: 2px solid #c98f3d;
+  border: 2px solid #d7b27b;
   border-radius: 6px;
   box-shadow: 0 1px 4px rgb(26 36 48 / 0.35);
 }
@@ -261,20 +263,20 @@ body {
 #hud button {
   padding: 8px 12px;
   color: #1a2430;
-  background: #e4eaf1;
-  border: 1px solid #b9c6d4;
+  background: #f2f1ec;
+  border: 1px solid #c9c7bd;
   border-radius: 8px;
   font-size: 14px;
   cursor: pointer;
 }
 
 #hud button:hover {
-  background: #d5dfe9;
+  background: #e1e5df;
 }
 
 #hud button.active {
-  background: #c98f3d;
-  border-color: #c98f3d;
+  background: #d7b27b;
+  border-color: #d7b27b;
   color: #14100a;
   font-weight: 600;
 }
@@ -294,14 +296,14 @@ body {
 
 #hud input[type='range'] {
   width: 100%;
-  accent-color: #b97a1f;
+  accent-color: #996832;
   min-height: 32px;
 }
 
 #floor-info {
   padding: 10px 12px;
-  background: #eef3f8;
-  border: 1px solid #b9c6d4;
+  background: #f5f4ef;
+  border: 1px solid #c9c7bd;
   border-radius: 10px;
 }
 
@@ -373,7 +375,7 @@ body {
   text-align: center;
   color: #ffffff;
   background: #1a2430;
-  border: 2px solid #c98f3d;
+  border: 2px solid #d7b27b;
   border-radius: 8px;
   pointer-events: none;
 }
@@ -387,7 +389,7 @@ body {
   gap: 8px 12px;
   color: #ffffff;
   background: #1a2430;
-  border: 2px solid #c98f3d;
+  border: 2px solid #d7b27b;
   border-radius: 8px;
   font-size: 14px;
 }

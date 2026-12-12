@@ -5,14 +5,13 @@ import * as THREE from 'three';
 import {
   ALL_BANDS,
   expectedBandForLevel,
-  FLOOR_COUNT,
   TOWER_FLOORS,
   type BandId,
 } from '../data/tower-manifest';
+import { CORE_WIDTH } from './footprint';
 import { coreVolumeMaterial } from './materials';
 
 export const BAND_GAP_M = 7;
-export const COLUMN_WIDTH_M = 4.5;
 
 function cumulativeBaseY(floorIndex: number): number {
   let y = 0;
@@ -73,49 +72,29 @@ export interface ExplodeRig {
   column: THREE.Mesh;
 }
 
-interface Captured {
-  mesh: THREE.InstancedMesh;
-  base: Float32Array;
-}
-
-/**
- * Capture the built tower's instance matrices and return a rig that applies
- * band separation. Mech bands ('mech-band-L6'/'mech-band-L39') and the crown
- * group ('crown') ride with their bands; ground/plinth stay put.
- */
+/** Keep immutable transforms so scrubbing never accumulates rounding error. */
 export function createExplodeRig(root: THREE.Group, totalHeight: number): ExplodeRig | null {
-  const cores = root.getObjectByName('floor-cores');
-  const slabs = root.getObjectByName('floor-slab-edges');
-  const bays = root.getObjectByName('facade-bays');
-  if (!(cores instanceof THREE.InstancedMesh)) return null;
-  if (!(slabs instanceof THREE.InstancedMesh)) return null;
-  if (!(bays instanceof THREE.InstancedMesh)) return null;
-
-  // Phase 3 dusk window panes share the bay index layout and ride with them.
-  const windows = root.getObjectByName('window-lights');
-  const captured: Captured[] = [cores, slabs, bays].map((mesh) => ({
-    mesh,
-    base: new Float32Array(mesh.instanceMatrix.array),
-  }));
-  const windowCap: Captured | null =
-    windows instanceof THREE.InstancedMesh && windows.count === bays.count
-      ? { mesh: windows, base: new Float32Array(windows.instanceMatrix.array) }
-      : null;
-  const baysPerFloor = Math.floor(bays.count / FLOOR_COUNT);
-
-  const mechMeshes: THREE.Mesh[] = [];
-  for (const name of ['mech-band-L6', 'mech-band-L39']) {
-    const m = root.getObjectByName(name);
-    if (m instanceof THREE.Mesh) mechMeshes.push(m);
-  }
-  const crown = root.getObjectByName('crown');
-  const mechBaseY = new Map<THREE.Object3D, number>();
-  for (const m of mechMeshes) mechBaseY.set(m, m.position.y);
+  const batches = root.children.flatMap((mesh) => {
+    if (!(mesh instanceof THREE.InstancedMesh)) return [];
+    const levels = mesh.userData.levels as number[] | undefined;
+    if (!levels?.some(Boolean)) return [];
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    // One conservative culling/raycast volume covers the entire stroke.
+    mesh.computeBoundingSphere();
+    const travel = bandOffsetY(ALL_BANDS.length - 1, 1);
+    if (mesh.boundingSphere) {
+      mesh.boundingSphere.center.y += travel / 2;
+      mesh.boundingSphere.radius += travel / 2;
+    }
+    return [{ mesh, levels, base: mesh.instanceMatrix.array.slice() }];
+  });
+  if (!batches.length) return null;
+  const offsets = TOWER_FLOORS.map(f => bandOffsetY(bandIndexForLevel(f.level), 1));
 
   // Full-height core column: nested inside the per-floor cores while closed,
   // revealed as the bands separate. Grows with the stack so it always spans.
   const column = new THREE.Mesh(
-    new THREE.BoxGeometry(COLUMN_WIDTH_M, 1, COLUMN_WIDTH_M),
+    new THREE.BoxGeometry(CORE_WIDTH, 1, CORE_WIDTH),
     coreVolumeMaterial(),
   );
   column.name = 'core-column';
@@ -123,52 +102,25 @@ export function createExplodeRig(root: THREE.Group, totalHeight: number): Explod
   column.scale.y = totalHeight;
   root.add(column);
 
-  const pos = new THREE.Vector3();
-  const quat = new THREE.Quaternion();
-  const scl = new THREE.Vector3();
-  const m4 = new THREE.Matrix4();
   let lastT = -1;
   let lastSel: number | null = null;
 
-  function writeInstance(mesh: THREE.InstancedMesh, base: Float32Array, id: number, yOff: number, hide: boolean): void {
-    m4.fromArray(base, id * 16);
-    m4.decompose(pos, quat, scl);
-    pos.y += yOff;
-    if (hide) scl.set(0.0001, 0.0001, 0.0001);
-    m4.compose(pos, quat, scl);
-    mesh.setMatrixAt(id, m4);
-  }
-
   function layout(explodeT: number, selectedFloor: number | null): void {
+    for (const { mesh, levels, base } of batches) {
+      const data = mesh.instanceMatrix.array;
+      if (lastSel !== selectedFloor) data.set(base);
+      for (let i = 0; i < levels.length; i++) {
+        const level = levels[i]!;
+        const start = i * 16;
+        // Column-major matrix: only translation Y changes during a tween.
+        data[start + 13] = base[start + 13]! + (level ? offsets[level - 1]! * explodeT : 0);
+        if (level === selectedFloor) data.fill(0, start, start + 12);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+    }
     lastT = explodeT;
     lastSel = selectedFloor;
-    for (let i = 0; i < FLOOR_COUNT; i += 1) {
-      const level = i + 1;
-      const off = bandOffsetY(bandIndexForLevel(level), explodeT);
-      const hide = selectedFloor === level;
-      const coreCap = captured[0];
-      const slabCap = captured[1];
-      const bayCap = captured[2];
-      if (coreCap) writeInstance(coreCap.mesh, coreCap.base, i, off, hide);
-      if (slabCap) writeInstance(slabCap.mesh, slabCap.base, i, off, hide);
-      if (bayCap) {
-        for (let b = 0; b < baysPerFloor; b += 1) {
-          writeInstance(bayCap.mesh, bayCap.base, i * baysPerFloor + b, off, hide);
-          if (windowCap) writeInstance(windowCap.mesh, windowCap.base, i * baysPerFloor + b, off, hide);
-        }
-      }
-    }
-    for (const c of windowCap ? [...captured, windowCap] : captured) {
-      c.mesh.instanceMatrix.needsUpdate = true;
-      c.mesh.computeBoundingSphere();
-    }
-    for (const m of mechMeshes) {
-      const level = m.name === 'mech-band-L6' ? 6 : 39;
-      const base = mechBaseY.get(m) ?? 0;
-      m.position.y = base + bandOffsetY(bandIndexForLevel(level), explodeT);
-    }
     const topOff = bandOffsetY(ALL_BANDS.length - 1, explodeT);
-    if (crown) crown.position.y = topOff;
     const colH = totalHeight + topOff;
     column.scale.y = colH;
     column.position.y = colH / 2;

@@ -16,6 +16,14 @@ Interactive 3D exploded-view architectural maquette of a **theoretical** 50-floo
 - **WebGL context-loss recovery:** the 3D view pauses, tells you, and rebuilds from the current state when the context returns. If it is not restored within 5 s (or the rebuild fails) a static poster and floor list is shown instead.
 - **No WebGL2:** the same static poster plus the full 50-floor list, generated from the manifest.
 
+## Model proportions
+
+The 50 storeys rise 183.6 m to the roof slab. A stepped 7.2 m screen encloses the rooftop plant. The four-storey podium measures 52 × 40 m, the main shaft 36 × 30 m and the upper suites and lounge 32 × 28 m. The exterior and cutaways share these dimensions in `src/scene/footprint.ts`. Standard guest floors have two rows of eight rooms around a 7 × 7 m central core.
+
+These dimensions describe a concept model. The core, columns and transfer floors are schematic. The model does not calculate loads, wind response or structural capacity.
+
+The façade approximates reflected sky using the viewing angle and elevation. At dusk a second set of panes adds warm light. A soft contact shadow anchors the plinth. Each instance records its floor so the explode animation can move the glazing, fins, planting and rooftop screen together.
+
 ## Controls
 
 | Input | Action |

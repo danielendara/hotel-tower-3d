@@ -1,86 +1,40 @@
 import * as THREE from 'three';
-import { TOWER_FLOORS, type FloorSpec } from '../data/tower-manifest';
-import {
-  applyInstanceFacadeColors,
-  archetypeTint,
-  coreVolumeMaterial,
-  crownMaterial,
-  facadeGlassMaterial,
-  groundMaterial,
-  interiorGlowColor,
-  mechanicalShellMaterial,
-  plinthMaterial,
-  slabEdgeMaterial,
-} from './materials';
+import { TOWER_FLOORS } from '../data/tower-manifest';
+import { facadeGlassMaterial, shadowMaterial } from './materials';
+import { footprint, GUEST_BAYS, PODIUM, SHAFT } from './footprint';
 import type { TowerBounds } from './fitCamera';
 
-const PODIUM_DEPTH = 16;
-const PODIUM_WIDTH = 26;
-const TOWER_DEPTH = 12;
-const TOWER_WIDTH = 18;
-const BAYS_X = 6;
-const BAYS_Z = 4;
-const GLASS_THICK = 0.1;
-const SLAB_THICK = 0.2;
+const STONE = 0xffebcb;
+const BRONZE = 0xbc8754;
+const SLATE = 0x293a44;
+const SLAB = 0.36;
 
-function podiumFloor(level: number): boolean {
-  return level >= 1 && level <= 4;
-}
+// Floor membership travels with each batch. Setbacks and vents can have
+// different part counts without introducing a draw call per storey.
+class Batch {
+  private matrices: THREE.Matrix4[] = [];
+  private levels: number[] = [];
+  private colors: THREE.Color[] = [];
 
-function floorFootprint(level: number): { w: number; d: number } {
-  return podiumFloor(level)
-    ? { w: PODIUM_WIDTH, d: PODIUM_DEPTH }
-    : { w: TOWER_WIDTH, d: TOWER_DEPTH };
-}
-
-function cumulativeBaseY(floorIndex: number): number {
-  let y = 0;
-  for (let i = 0; i < floorIndex; i += 1) {
-    const f = TOWER_FLOORS[i];
-    if (f) y += f.heightM;
+  add(level: number, color: number | THREE.Color, x: number, y: number, z: number,
+      w: number, h: number, d: number, angle = 0): void {
+    const matrix = new THREE.Matrix4().makeRotationY(angle);
+    matrix.scale(new THREE.Vector3(w, h, d)).setPosition(x, y, z);
+    this.matrices.push(matrix);
+    this.levels.push(level);
+    this.colors.push(new THREE.Color(color));
   }
-  return y;
-}
 
-interface WindowLights {
-  mesh: THREE.InstancedMesh;
-  colors: THREE.Color[];
-}
-
-/** Deterministic ~58% of windows are lit at dusk (no RNG: stable across builds). */
-function windowIsLit(index: number): boolean {
-  const h = Math.imul(index + 1, 2654435761) >>> 0;
-  return (h >>> 7) % 100 < 58;
-}
-
-const WINDOW_WARM = [new THREE.Color(0xffd89a), new THREE.Color(0xffc56e), new THREE.Color(0xfff0cf)];
-
-function placeGlassBay(
-  dummy: THREE.Object3D,
-  bayMesh: THREE.InstancedMesh,
-  windows: WindowLights,
-  bayColors: THREE.Color[],
-  bayIndex: number,
-  position: THREE.Vector3,
-  scale: THREE.Vector3,
-  rotationY: number,
-  color: THREE.Color,
-): number {
-  dummy.position.copy(position);
-  dummy.scale.copy(scale);
-  dummy.rotation.set(0, rotationY, 0);
-  dummy.updateMatrix();
-  bayMesh.setMatrixAt(bayIndex, dummy.matrix);
-  bayColors.push(color);
-
-  // Dusk window light: a flat pane just proud of the glass, same instance index.
-  const lit = windowIsLit(bayIndex);
-  dummy.position.copy(position).add(new THREE.Vector3(Math.sin(rotationY), 0, Math.cos(rotationY)).multiplyScalar(0.07));
-  dummy.scale.set(lit ? scale.x * 0.7 : 0.0001, lit ? scale.y * 0.55 : 0.0001, 1);
-  dummy.updateMatrix();
-  windows.mesh.setMatrixAt(bayIndex, dummy.matrix);
-  windows.colors.push(WINDOW_WARM[bayIndex % WINDOW_WARM.length] ?? WINDOW_WARM[0]!);
-  return bayIndex + 1;
+  build(name: string, material: THREE.Material, geometry: THREE.BufferGeometry = new THREE.BoxGeometry()) {
+    const mesh = new THREE.InstancedMesh(geometry, material, this.levels.length);
+    mesh.name = name;
+    mesh.userData.levels = this.levels;
+    this.matrices.forEach((matrix, i) => {
+      mesh.setMatrixAt(i, matrix);
+      mesh.setColorAt(i, this.colors[i]!);
+    });
+    return mesh;
+  }
 }
 
 export interface TowerBuildResult {
@@ -88,232 +42,166 @@ export interface TowerBuildResult {
   heightM: number;
   boundsRadius: number;
   bounds: TowerBounds;
+  setDusk: (dusk: boolean) => void;
 }
 
 export function buildTower(): TowerBuildResult {
   const root = new THREE.Group();
   root.name = 'tower';
-
-  let totalHeight = 0;
-  for (const f of TOWER_FLOORS) {
-    totalHeight += f.heightM;
+  const cores = new Batch();
+  const slabs = new Batch();
+  const trim = new Batch();
+  const glass = new Batch();
+  const lights = new Batch();
+  const trees = new Batch();
+  let top = 0;
+  // Stable room-by-room curtain positions and light patterns.
+  let seed = 847;
+  function sample(): number {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
   }
 
-  const coreMat = coreVolumeMaterial();
-  const slabMat = slabEdgeMaterial();
-  const glassMat = facadeGlassMaterial();
+  for (const floor of TOWER_FLOORS) {
+    const { level, heightM: h, archetype } = floor;
+    const { w, d } = footprint(floor);
+    const podium = footprint(floor) === PODIUM;
+    const vent = archetype === 'mechanical';
+    const roof = archetype === 'rooftop';
+    const suite = archetype === 'suite';
+    const base = top;
+    top += h;
+    const mid = base + (h - SLAB) / 2;
+    const projection = podium || suite || roof || vent ? 1.1 : 0.34;
+    cores.add(level, SLATE, 0, mid, 0, w, h - SLAB, d);
+    slabs.add(level, vent ? BRONZE : podium || suite || roof ? STONE : 0x526566, 0, top - SLAB / 2, 0,
+      w + 2 * projection, SLAB, d + 2 * projection);
+    trim.add(level, vent ? BRONZE : SLATE, 0, top - SLAB - 0.14, 0, w + 0.45, 0.28, d + 0.45);
 
-  const coreMesh = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(1, 1, 1),
-    coreMat,
-    TOWER_FLOORS.length,
-  );
-  coreMesh.name = 'floor-cores';
-  coreMesh.castShadow = true;
-  coreMesh.receiveShadow = true;
-
-  const slabMesh = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(1, 1, 1),
-    slabMat,
-    TOWER_FLOORS.length,
-  );
-  slabMesh.name = 'floor-slab-edges';
-  slabMesh.castShadow = true;
-
-  const baysPerFloor = BAYS_X * 2 + BAYS_Z * 2;
-  const bayMesh = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(1, 1, 1),
-    glassMat,
-    TOWER_FLOORS.length * baysPerFloor,
-  );
-  bayMesh.name = 'facade-bays';
-
-  const windowMesh = new THREE.InstancedMesh(
-    new THREE.PlaneGeometry(1, 1),
-    new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, fog: false }),
-    TOWER_FLOORS.length * baysPerFloor,
-  );
-  windowMesh.name = 'window-lights';
-  windowMesh.visible = false; // day: not drawn at all
-  const windows: WindowLights = { mesh: windowMesh, colors: [] };
-
-  const bayColors: THREE.Color[] = [];
-  const dummy = new THREE.Object3D();
-  let bayIndex = 0;
-
-  const glow = interiorGlowColor();
-
-  TOWER_FLOORS.forEach((floor: FloorSpec, floorIndex: number) => {
-    const { w, d } = floorFootprint(floor.level);
-    const baseY = cumulativeBaseY(floorIndex);
-    const isMech = floor.archetype === 'mechanical';
-    const coreInset = isMech ? 0.94 : 1;
-    const cw = w * coreInset;
-    const cd = d * coreInset;
-    const coreH = Math.max(0.35, floor.heightM - SLAB_THICK);
-
-    const tint = archetypeTint(floor.archetype);
-    if (isMech) tint.multiplyScalar(0.55);
-    const coreColor = tint.clone().lerp(glow, 0.55);
-
-    dummy.position.set(0, baseY + SLAB_THICK * 0.5 + coreH * 0.5, 0);
-    dummy.scale.set(cw, coreH, cd);
-    dummy.rotation.set(0, 0, 0);
-    dummy.updateMatrix();
-    coreMesh.setMatrixAt(floorIndex, dummy.matrix);
-    coreMesh.setColorAt(floorIndex, coreColor);
-
-    const slabY = baseY + floor.heightM - SLAB_THICK * 0.5;
-    dummy.position.set(0, slabY, 0);
-    dummy.scale.set(w * 1.02, SLAB_THICK, d * 1.02);
-    dummy.updateMatrix();
-    slabMesh.setMatrixAt(floorIndex, dummy.matrix);
-    slabMesh.setColorAt(floorIndex, new THREE.Color(0xe8ecf0));
-
-    const bayH = Math.max(0.45, floor.heightM - SLAB_THICK - 0.12);
-    const yBay = baseY + SLAB_THICK + bayH * 0.5;
-    const bayDepth = GLASS_THICK;
-    const emit = glow.clone().lerp(tint, 0.3);
-    if (isMech) emit.multiplyScalar(0.25);
-
-    const cellW = w / BAYS_X;
-    const cellD = d / BAYS_Z;
-
-    for (let ix = 0; ix < BAYS_X; ix += 1) {
-      const x = -w / 2 + cellW * (ix + 0.5);
-      bayIndex = placeGlassBay(
-        dummy,
-        bayMesh,
-        windows,
-        bayColors,
-        bayIndex,
-        new THREE.Vector3(x, yBay, d / 2 + bayDepth / 2),
-        new THREE.Vector3(cellW * 0.92, bayH, bayDepth),
-        0,
-        emit,
-      );
-      bayIndex = placeGlassBay(
-        dummy,
-        bayMesh,
-        windows,
-        bayColors,
-        bayIndex,
-        new THREE.Vector3(x, yBay, -d / 2 - bayDepth / 2),
-        new THREE.Vector3(cellW * 0.92, bayH, bayDepth),
-        Math.PI,
-        emit.clone(),
-      );
+    for (let side = 0; side < 4; side++) {
+      const angle = side * Math.PI / 2;
+      const sin = Math.sin(angle);
+      const cos = Math.cos(angle);
+      const span = side % 2 ? d : w;
+      const edge = (side % 2 ? w : d) / 2;
+      const count = span === SHAFT.w ? GUEST_BAYS : Math.round(span / 3.8);
+      const pitch = span / count;
+      // Local X runs along each elevation, positive Z faces out.
+      function part(batch: Batch, color: number | THREE.Color, x: number, y: number, z: number,
+                    width: number, height: number, depth: number): void {
+        batch.add(level, color, x * cos + (edge + z) * sin, y, (edge + z) * cos - x * sin,
+          width, height, depth, angle);
+      }
+      if (vent) {
+        for (let i = 0; i < 5; i++) {
+          part(trim, 0x61717a, 0, base + 0.32 + i * 0.56, 0.17, span, 0.16, 0.38);
+        }
+        continue;
+      }
+      for (let i = 0; i < count; i++) {
+        const x = (i + 0.5) * pitch - span / 2;
+        const paneH = h - SLAB - 0.37;
+        const y = base + paneH / 2 + 0.05;
+        const tint = new THREE.Color(0x7fc3ce).multiplyScalar(0.58 + 0.47 * sample());
+        part(glass, tint, x, y, 0.04, pitch - 0.08, paneH, 1);
+        if (sample() < (podium || roof ? 0.92 : 0.47)) {
+          const width = pitch * (0.38 + sample() * 0.49);
+          part(lights, sample() < 0.45 ? 0xffbd72 : 0xffe2ac,
+            x + (pitch - width) * (sample() - 0.5), y, 0.08, width, paneH * 0.89, 1);
+        }
+        part(trim, BRONZE, x, y, 0.14, 0.105, paneH, 0.18);
+        if (i > 0) {
+          const pier = podium || i === 1 || i === count - 1 || suite || Math.abs(i - count / 2) === 1;
+          const rib = !podium && !suite && pier;
+          part(trim, pier ? STONE : BRONZE, x - pitch / 2, base + h / 2, 0.32,
+            rib ? 0.98 : pier ? 0.63 : 0.31, h, pier ? 1.22 : 0.59);
+          if (rib) part(trim, BRONZE, x - pitch / 2, base + h / 2, 1, 0.26, h, 0.18);
+        }
+      }
+      trim.add(level, STONE, span / 2 * cos + edge * sin, base + h / 2,
+        edge * cos - span / 2 * sin, 1.48, h, 1.48);
+      if (roof) {
+        part(trim, BRONZE, 0, top + 0.53, 0, span + 0.24, 1.06, 0.24);
+        part(trim, STONE, 0, top + 1.12, 0, span + 0.38, 0.16, 0.38);
+      }
     }
-
-    for (let iz = 0; iz < BAYS_Z; iz += 1) {
-      const z = -d / 2 + cellD * (iz + 0.5);
-      bayIndex = placeGlassBay(
-        dummy,
-        bayMesh,
-        windows,
-        bayColors,
-        bayIndex,
-        new THREE.Vector3(w / 2 + bayDepth / 2, yBay, z),
-        new THREE.Vector3(cellD * 0.92, bayH, bayDepth),
-        Math.PI / 2,
-        emit.clone(),
-      );
-      bayIndex = placeGlassBay(
-        dummy,
-        bayMesh,
-        windows,
-        bayColors,
-        bayIndex,
-        new THREE.Vector3(-w / 2 - bayDepth / 2, yBay, z),
-        new THREE.Vector3(cellD * 0.92, bayH, bayDepth),
-        -Math.PI / 2,
-        emit.clone(),
-      );
+    if (roof) {
+      // Stepped screen around the rooftop plant and lift overrun.
+      for (let tier = 0; tier < 3; tier++) {
+        const width = 22 - tier * 6;
+        const depth = 14 - tier * 4;
+        const y = top + tier * 2.4;
+        trim.add(level, SLATE, 0, y + 1.2, 0, width, 2.4, depth);
+        trim.add(level, BRONZE, 0, y + 2.25, 0, width + 0.8, 0.3, depth + 0.8);
+        for (const sign of [-1, 1]) {
+          for (let x = 1 - width / 2; x < width / 2; x += 2) {
+            trim.add(level, STONE, x, y + 1.05, sign * depth / 2, 0.48, 2.1, 0.68);
+          }
+          for (let z = 1 - depth / 2; z < depth / 2; z += 2) {
+            trim.add(level, STONE, sign * width / 2, y + 1.05, z, 0.68, 2.1, 0.48);
+          }
+        }
+      }
     }
-  });
-
-  coreMesh.instanceMatrix.needsUpdate = true;
-  if (coreMesh.instanceColor) coreMesh.instanceColor.needsUpdate = true;
-  slabMesh.instanceMatrix.needsUpdate = true;
-  if (slabMesh.instanceColor) slabMesh.instanceColor.needsUpdate = true;
-  bayMesh.instanceMatrix.needsUpdate = true;
-  applyInstanceFacadeColors(bayMesh, bayColors);
-  windowMesh.instanceMatrix.needsUpdate = true;
-  applyInstanceFacadeColors(windowMesh, windows.colors);
-
-  root.add(coreMesh);
-  root.add(slabMesh);
-  root.add(bayMesh);
-  root.add(windowMesh);
-
-  const plinth = new THREE.Mesh(
-    new THREE.BoxGeometry(PODIUM_WIDTH * 1.18, 0.55, PODIUM_DEPTH * 1.18),
-    plinthMaterial(),
-  );
-  plinth.position.set(0, 0.275, 0);
-  plinth.castShadow = true;
-  plinth.receiveShadow = true;
-  root.add(plinth);
-
-  const mechMat = mechanicalShellMaterial();
-  for (const level of [6, 39]) {
-    const idx = TOWER_FLOORS.findIndex((f) => f.level === level);
-    const floor = TOWER_FLOORS[idx];
-    if (!floor || idx < 0) continue;
-    const { w, d } = floorFootprint(floor.level);
-    const baseY = cumulativeBaseY(idx);
-    const band = new THREE.Mesh(
-      new THREE.BoxGeometry(w * 0.98, floor.heightM * 0.22, d * 0.98),
-      mechMat,
-    );
-    band.name = `mech-band-L${level}`;
-    band.position.set(0, baseY + floor.heightM * 0.5, 0);
-    root.add(band);
+    if (level === 1) {
+      trim.add(level, SLATE, 0, 4.45, d / 2 + 3, 17, 0.55, 6.5);
+      trim.add(level, BRONZE, 0, 4.8, d / 2 + 3, 17.5, 0.22, 6.9);
+      for (const x of [-4, 4]) trim.add(level, BRONZE, x, 2, d / 2 + 0.8, 0.52, 4, 0.52);
+      for (const x of [-7, 7]) trim.add(level, STONE, x, 2.1, d / 2 + 5.5, 0.48, 4.2, 0.48);
+    }
+    // Planted terrace at the change from podium to guest tower.
+    const next = TOWER_FLOORS[level];
+    if (podium && next && footprint(next).w < w) {
+      for (const x of [-22, 22]) {
+        trim.add(level, STONE, x, top + 0.37, 0, 3.6, 0.74, 33);
+        trim.add(level, 0x455d44, x, top + 0.82, 0, 3.2, 0.3, 32.6);
+        for (let z = -14; z <= 14; z += 4) {
+          trim.add(level, 0x664b35, x, top + 1.6, z, 0.24, 1.6, 0.24);
+          trees.add(level, sample() > 0.5 ? 0x699769 : 0x48755a, x, top + 3, z, 1.65, 1.6 + sample(), 1.65);
+        }
+      }
+    }
   }
 
-  // Crown + parapet lip grouped so the explode rig can ride them with the roof band.
-  const crownGroup = new THREE.Group();
-  crownGroup.name = 'crown';
-  root.add(crownGroup);
+  const solid = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0.09 });
+  const facade = facadeGlassMaterial();
+  const glow = new THREE.PlaneGeometry(1, 1, 1, 2);
+  // Dim the sill and lintel, with the brightest strip at eye height.
+  glow.setAttribute('color', new THREE.Float32BufferAttribute([
+    0.54, 0.42, 0.34, 0.54, 0.42, 0.34,
+    1, 1, 1, 1, 1, 1,
+    0.41, 0.31, 0.24, 0.41, 0.31, 0.24,
+  ], 3));
+  const windows = lights.build('window-lights', new THREE.MeshBasicMaterial({ vertexColors: true }), glow);
+  windows.visible = false;
+  root.add(cores.build('floor-cores', solid), slabs.build('floor-slab-edges', solid),
+    trim.build('architectural-trim', solid), glass.build('facade-bays', facade, new THREE.PlaneGeometry()),
+    windows);
 
-  const crownH = 1.35;
-  const crown = new THREE.Mesh(
-    new THREE.BoxGeometry(TOWER_WIDTH * 1.1, crownH, TOWER_DEPTH * 1.1),
-    crownMaterial(),
-  );
-  crown.position.set(0, totalHeight + crownH * 0.5, 0);
-  crown.castShadow = true;
-  crownGroup.add(crown);
+  const site = new Batch();
+  site.add(0, 0xa49885, 0, -0.85, 0, 64, 0.8, 56);
+  site.add(0, STONE, 0, -0.23, 0, 62, 0.46, 54);
+  for (const sign of [-1, 1]) {
+    for (const x of [12, 19, 26]) {
+      site.add(0, BRONZE, sign * x, 0.52, 23.5, 3.6, 1.04, 3.6);
+      site.add(0, 0x42614b, sign * x, 1.23, 23.5, 3.25, 0.5, 3.25);
+      site.add(0, 0x684737, sign * x, 2.2, 23.5, 0.38, 1.65, 0.38);
+      trees.add(0, 0x507859, sign * x, 4.2, 23.5, 1.78, 2.25, 1.78);
+    }
+  }
+  root.add(site.build('plinth', solid), trees.build('trees', solid, new THREE.IcosahedronGeometry(1, 1)));
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(128, 112), shadowMaterial());
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = -1.26;
+  root.add(shadow);
 
-  const lipH = 0.5;
-  const lipY = totalHeight + crownH + lipH * 0.5;
-  const lipMat = crownMaterial();
-  const addLip = (w: number, h: number, d: number, x: number, y: number, z: number): void => {
-    const lip = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lipMat);
-    lip.position.set(x, y, z);
-    crownGroup.add(lip);
+  const box = new THREE.Box3(new THREE.Vector3(-32, -1.25, -28), new THREE.Vector3(32, top + 7.2, 28));
+  return {
+    root, heightM: top, boundsRadius: box.getBoundingSphere(new THREE.Sphere()).radius,
+    bounds: { box, heightM: top, maxFootprint: PODIUM.w },
+    setDusk(dusk) {
+      windows.visible = dusk;
+      facade.uniforms.dusk!.value = Number(dusk);
+    },
   };
-  addLip(TOWER_WIDTH * 1.12, lipH, TOWER_DEPTH * 0.14, 0, lipY, TOWER_DEPTH * 0.53);
-  addLip(TOWER_WIDTH * 1.12, lipH, TOWER_DEPTH * 0.14, 0, lipY, -TOWER_DEPTH * 0.53);
-  addLip(TOWER_WIDTH * 0.14, lipH, TOWER_DEPTH * 1.12, TOWER_WIDTH * 0.53, lipY, 0);
-  addLip(TOWER_WIDTH * 0.14, lipH, TOWER_DEPTH * 1.12, -TOWER_WIDTH * 0.53, lipY, 0);
-
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(100, 100), groundMaterial());
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = 0;
-  ground.receiveShadow = true;
-  root.add(ground);
-
-  const box = new THREE.Box3(
-    new THREE.Vector3(-PODIUM_WIDTH * 0.65, 0, -PODIUM_DEPTH * 0.65),
-    new THREE.Vector3(PODIUM_WIDTH * 0.65, totalHeight + 2.2, PODIUM_DEPTH * 0.65),
-  );
-  const bounds: TowerBounds = {
-    box,
-    heightM: totalHeight,
-    maxFootprint: PODIUM_WIDTH,
-  };
-
-  const boundsRadius = Math.max(PODIUM_WIDTH, totalHeight) * 0.85;
-  return { root, heightM: totalHeight, boundsRadius, bounds };
 }

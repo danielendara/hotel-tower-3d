@@ -61,9 +61,6 @@ export function createRenderer(canvas: HTMLCanvasElement): RendererContext {
       powerPreference: 'high-performance',
     });
     r.outputColorSpace = THREE.SRGBColorSpace;
-    r.shadowMap.enabled = true;
-    r.shadowMap.type = THREE.PCFSoftShadowMap;
-    r.setClearColor(SKY_BOTTOM.getHex(), 1);
     return r;
   }
   let renderer = makeRenderer();
@@ -71,23 +68,50 @@ export function createRenderer(canvas: HTMLCanvasElement): RendererContext {
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(SKY_BOTTOM.getHex(), 180, 2800);
 
+  // Keep the sky in the WebGL frame, including after a context rebuild.
+  // Draw behind opaque geometry so covered pixels can fail the depth test.
+  const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    uniforms: { dusk: { value: false } },
+    depthWrite: false,
+    vertexShader: `
+      varying vec2 screen;
+      void main() {
+        screen = vec2(uv.x, 1. - uv.y);
+        gl_Position = vec4(position.xy, 1., 1.);
+      }`,
+    fragmentShader: `
+      varying vec2 screen;
+      uniform bool dusk;
+      void main() {
+        float y = screen.y;
+        // Interpolate the backdrop directly in display sRGB.
+        vec3 sky;
+        if (dusk) {
+          sky = mix(vec3(24,41,67), vec3(88,99,134), min(y / 0.45, 1.));
+          sky = mix(sky, vec3(223,165,135), clamp((y - 0.45) / 0.32, 0., 1.));
+          sky = mix(sky, vec3(97,89,105), max((y - 0.77) / 0.23, 0.));
+        } else {
+          sky = mix(vec3(182,204,214), vec3(237,241,238), min(y / 0.62, 1.));
+          sky = mix(sky, vec3(198,205,207), max((y - 0.62) / 0.38, 0.));
+          float radius = length((screen - vec2(0.42, 0.55)) * vec2(1.8, 1.89));
+          sky = mix(vec3(255,250,240), sky, min(radius, 1.));
+        }
+        gl_FragColor = vec4(sky / 255., 1.);
+      }`,
+  }));
+  backdrop.frustumCulled = false;
+  backdrop.renderOrder = 1;
+  scene.add(backdrop);
+
   const hemi = new THREE.HemisphereLight(SKY_TOP.getHex(), SKY_BOTTOM.getHex(), 0.55);
   scene.add(hemi);
 
   const sun = new THREE.DirectionalLight(0xfff5e8, 1.15);
-  sun.position.set(40, 90, 35);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.camera.near = 10;
-  sun.shadow.camera.far = 220;
-  sun.shadow.camera.left = -50;
-  sun.shadow.camera.right = 50;
-  sun.shadow.camera.top = 50;
-  sun.shadow.camera.bottom = -50;
+  sun.position.set(-30, 55, 45);
   scene.add(sun);
 
   const fill = new THREE.DirectionalLight(0xc8d8f0, 0.35);
-  fill.position.set(-30, 40, -20);
+  fill.position.set(25, 30, -40);
   scene.add(fill);
 
   let lighting: Lighting = 'day';
@@ -98,15 +122,16 @@ export function createRenderer(canvas: HTMLCanvasElement): RendererContext {
     const bottom = dusk ? DUSK_SKY_BOTTOM : SKY_BOTTOM;
     hemi.color.copy(top);
     hemi.groundColor.copy(bottom);
-    hemi.intensity = dusk ? 0.42 : 0.55;
+    hemi.intensity = dusk ? 1.15 : 1.55;
     sun.color.set(dusk ? 0xff9a5c : 0xfff5e8);
-    sun.intensity = dusk ? 0.8 : 1.15;
+    sun.intensity = dusk ? 1.65 : 2.55;
     fill.color.set(dusk ? 0x6f7fd0 : 0xc8d8f0);
-    fill.intensity = dusk ? 0.3 : 0.35;
-    renderer.setClearColor(bottom.getHex(), 1);
+    fill.intensity = dusk ? 0.65 : 0.85;
+    backdrop.material.uniforms.dusk!.value = dusk;
     if (scene.fog) scene.fog.color.copy(bottom);
   }
 
+  setLighting('day');
   let renderCount = 0;
   let paused = false;
   let lastPixelRatio = cappedDevicePixelRatio();
@@ -114,8 +139,9 @@ export function createRenderer(canvas: HTMLCanvasElement): RendererContext {
 
   function applySize(width: number, height: number): void {
     const pr = cappedDevicePixelRatio();
+    if (lastSize?.w === width && lastSize.h === height && lastPixelRatio === pr) return;
+    if (renderer.getPixelRatio() !== pr) renderer.setPixelRatio(pr);
     lastPixelRatio = pr;
-    renderer.setPixelRatio(pr);
     renderer.setSize(width, height, false);
     lastSize = { w: width, h: height };
   }
@@ -163,7 +189,11 @@ export function createRenderer(canvas: HTMLCanvasElement): RendererContext {
     renderer = makeRenderer();
     if (renderer.getContext().isContextLost()) throw new Error('WebGL context is still lost');
     setLighting(lighting); // clear colour + fog live on the renderer/scene, re-apply
-    if (lastSize) applySize(lastSize.w, lastSize.h);
+    if (lastSize) {
+      const { w, h } = lastSize;
+      lastSize = null;
+      applySize(w, h);
+    }
   }
 
   return {
