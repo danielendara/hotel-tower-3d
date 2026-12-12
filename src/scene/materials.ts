@@ -15,16 +15,6 @@ const ARCHETYPE_TINT: Record<ArchetypeId, THREE.Color> = {
   rooftop: new THREE.Color(0xa0a8b8),
 };
 
-const GLOW_WARM = new THREE.Color(0xffe4c4);
-
-export function slabEdgeMaterial(): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({
-    color: 0xd8dce2,
-    metalness: 0.12,
-    roughness: 0.72,
-  });
-}
-
 export function coreVolumeMaterial(): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({
     color: 0xe8ddd0,
@@ -35,75 +25,63 @@ export function coreVolumeMaterial(): THREE.MeshStandardMaterial {
   });
 }
 
-export function facadeGlassMaterial(): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({
-    color: 0x8aa0b8,
-    emissive: 0xfff4e6,
-    emissiveIntensity: 0.25,
-    metalness: 0.4,
-    roughness: 0.18,
-    transparent: true,
-    opacity: 0.32,
-    depthWrite: true,
-  });
-}
-
-export function mechanicalShellMaterial(): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({
-    color: 0x3a4048,
-    emissive: 0x1a1e22,
-    emissiveIntensity: 0.15,
-    metalness: 0.15,
-    roughness: 0.92,
-  });
-}
-
-export function crownMaterial(): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({
-    color: 0x9098a0,
-    metalness: 0.4,
-    roughness: 0.5,
-  });
-}
-
-export function groundMaterial(): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({
-    color: 0xd8dce0,
-    metalness: 0,
-    roughness: 0.95,
-  });
-}
-
-export function plinthMaterial(): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({
-    color: 0xc8ccd0,
-    metalness: 0.08,
-    roughness: 0.9,
-  });
-}
-
 export function archetypeTint(archetype: ArchetypeId): THREE.Color {
   return ARCHETYPE_TINT[archetype].clone();
-}
-
-export function interiorGlowColor(): THREE.Color {
-  return GLOW_WARM.clone();
-}
-
-export function applyInstanceFacadeColors(
-  mesh: THREE.InstancedMesh,
-  colors: THREE.Color[],
-): void {
-  for (let i = 0; i < colors.length; i += 1) {
-    const c = colors[i];
-    if (!c) continue;
-    mesh.setColorAt(i, c);
-  }
-  if (mesh.instanceColor) {
-    mesh.instanceColor.needsUpdate = true;
-  }
 }
 
 // Phase 3 dusk palette (day palette above stays the default).
 export const DUSK_SKY_TOP = new THREE.Color(0x3b3f78);
 export const DUSK_SKY_BOTTOM = new THREE.Color(0xc98a78);
+
+// Opaque glass proxy. Use the view angle and height for a sky reflection,
+// with a recessed shadow under each slab. No sorting or reflection pass.
+export function facadeGlassMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { dusk: { value: 0 } },
+    vertexShader: `
+      varying vec3 tint;
+      varying vec2 pane;
+      void main() {
+        vec4 world = modelMatrix * instanceMatrix * vec4(position, 1.);
+        vec3 n = normalize(mat3(modelMatrix * instanceMatrix) * normal);
+        vec3 eye = normalize(cameraPosition - world.xyz);
+        float angle = 1. - abs(dot(eye, n));
+        float sky = smoothstep(-0.15, 1.0, world.y / 230.);
+        tint = instanceColor * (0.09 + 0.5 * sky + 0.72 * angle)
+             * (0.58 + 0.42 * max(n.z, 0.));
+        pane = uv;
+        gl_Position = projectionMatrix * viewMatrix * world;
+      }`,
+    fragmentShader: `
+      uniform float dusk;
+      varying vec3 tint;
+      varying vec2 pane;
+      void main() {
+        float shade = 1. - 0.65 * smoothstep(0.56, 1., pane.y);
+        float curtain = 1. + 0.19 * smoothstep(0.73, 0.82, pane.x);
+        gl_FragColor = vec4(tint * shade * curtain * mix(1., 0.19, dusk), 1.);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+// Soft contact shadow with a small directional offset under the plinth.
+export function shadowMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    vertexShader: `
+      varying vec2 p;
+      void main() {
+        p = uv - 0.5;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+      }`,
+    fragmentShader: `
+      varying vec2 p;
+      void main() {
+        float d = length(max(abs(p - vec2(0.024, 0.042)) - 0.213, 0.));
+        gl_FragColor = vec4(0.014, 0.028, 0.05, 0.46 * exp(-103. * d * d));
+        #include <colorspace_fragment>
+      }`,
+  });
+}

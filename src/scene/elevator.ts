@@ -4,7 +4,8 @@
 // an existing transition and never forces idle renders.
 import * as THREE from 'three';
 import { FLOOR_COUNT } from '../data/tower-manifest';
-import { COLUMN_WIDTH_M, floorCenterY } from './explode';
+import { floorCenterY } from './explode';
+import { CORE_WIDTH } from './footprint';
 
 export interface ElevatorCar {
   mesh: THREE.Mesh;
@@ -14,7 +15,7 @@ export interface ElevatorCar {
 }
 
 export function createElevatorCar(): ElevatorCar {
-  const geometry = new THREE.BoxGeometry(COLUMN_WIDTH_M * 0.55, 2.8, COLUMN_WIDTH_M + 0.5);
+  const geometry = new THREE.BoxGeometry(2.4, 2.8, 2.5);
   const material = new THREE.MeshStandardMaterial({
     color: 0xe0a64a,
     emissive: 0xffc46b,
@@ -32,7 +33,7 @@ export function createElevatorCar(): ElevatorCar {
     const hi = Math.min(FLOOR_COUNT, lo + 1);
     const f = l - lo;
     const y = floorCenterY(lo, explodeT) * (1 - f) + floorCenterY(hi, explodeT) * f;
-    mesh.position.set(0, y, 0);
+    mesh.position.set(0, y, CORE_WIDTH / 2 - 1);
   }
 
   return {

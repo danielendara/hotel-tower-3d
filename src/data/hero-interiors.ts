@@ -1,6 +1,6 @@
 // hero-interiors.ts — Phase 3 hero interior registry (pure data, no Three.js).
 // Coordinates are shell-local metres: x/z centred on the slid-out plate
-// (plate is 28 x 28, core block occupies |x|,|z| < 3.7), y measured from the
+// (central furnishing area is 28 x 28, core block occupies |x|,|z| < 3.7), y measured from the
 // plate's top surface. One spec per Hero Tour stop, in tour order.
 import { TOWER_FLOORS, type HeroSpaceId } from './tower-manifest';
 
@@ -138,31 +138,27 @@ function amenitiesDeck(): HeroInteriorSpec {
 }
 
 function standardRoom(): HeroInteriorSpec {
-  const h = 3.6;
+  // Third bay east of centre, facing the front elevation.
   const partitions = [
-    wallZ(-5, 4.6, 13.8, h - 0.6),
-    wallZ(5, 4.6, 13.8, h - 0.6),
-    wallX(13.8, -5, 5, h - 0.6),
-    wallX(9, 1.4, 5, h - 0.6),
-    wallZ(1.4, 9, 13.8, h - 0.6),
+    wallX(10.55, 5.7, 7.4, 1.5),
+    wallZ(8.6, 10.55, 13.3, 1.5),
   ];
   const furniture = [
-    box(11.6, -2.6, 2.2, 2.6, 0.6, '#f2ede2'),
-    box(12.9, -2.6, 0.4, 2.8, 1.2, WOOD),
-    box(8, -4.2, 1.2, 1.2, 0.5, WOOD),
-    box(6, 3.4, 1.4, 3, 0.8, WOOD),
-    box(6.6, 1.4, 0.8, 0.8, 0.5, GREY),
-    box(11.5, 3.3, 1.6, 1.2, 0.5, '#e8e8f0'),
-    box(12.9, 2.6, 0.8, 0.8, 0.5, '#e8e8f0'),
-    box(5.5, -1, 1.6, 2.2, 0.6, SOFA),
+    box(12, 11.1, 2.2, 1.9, 0.72, '#fff8e9'),
+    box(13.2, 11.1, 0.18, 2.45, 1.32, WOOD),
+    { ...box(11.38, 11.1, 0.86, 1.94, 0.08, '#285659'), y: 0.76 },
+    box(9.55, 12.5, 0.74, 2.2, 0.85, WOOD),
+    box(10.3, 12.5, 0.6, 0.6, 0.53, GREEN),
+    box(12.5, 6.75, 1.15, 1.85, 0.58, '#e8e8f0'),
+    box(11.15, 6.1, 0.84, 0.7, 0.9, TEAL),
   ];
   const labels = [
-    { id: 'bedroom', text: 'Bedroom', x: 11.6, y: 0.9, z: -2.6 },
-    { id: 'bathroom', text: 'Bathroom', x: 11.5, y: 0.8, z: 3.3 },
-    { id: 'work-desk', text: 'Work Desk', x: 6, y: 1, z: 3.4 },
-    { id: 'entry', text: 'Entry Corridor', x: 6, y: 0.5, z: 0 },
+    { id: 'bedroom', text: 'Bedroom', x: 12, y: 0.9, z: 11.1 },
+    { id: 'bathroom', text: 'Bathroom', x: 12.5, y: 0.8, z: 6.75 },
+    { id: 'work-desk', text: 'Work Desk', x: 9.55, y: 1, z: 12.5 },
+    { id: 'entry', text: 'Entry Corridor', x: 9.6, y: 0.5, z: 5.5 },
   ];
-  return { id: 'standardRoom', level: 12, name: 'Standard Guest Room', blurb: 'A typical 32 m² key: bedroom, work desk, sofa and bathroom.', partitions, furniture, labels };
+  return { id: 'standardRoom', level: 12, name: 'Standard Guest Room', blurb: 'A typical guest room with a work desk and private bathroom.', partitions, furniture, labels };
 }
 
 function signatureSuite(): HeroInteriorSpec {
