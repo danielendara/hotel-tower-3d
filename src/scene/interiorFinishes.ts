@@ -55,9 +55,9 @@ export function waterFinish() {
       varying vec2 size;
       uniform bool dusk;
       void main() {
-        bool spa = size.x == size.y;
+        bool fountain = size.x == size.y;
         vec2 edge = .5 * size - abs(p);
-        float rim = spa ? size.x * .5 - length(p) : min(edge.x, edge.y);
+        float rim = fountain ? size.x * .5 - length(p) : min(edge.x, edge.y);
         if (rim < 0.) discard;
         // Refract the mosaic, lap markings and end bars together.
         vec2 wave = sin(p * vec2(5., 7.) + 1.7 * cos(p.yx * vec2(3., 4.)));
@@ -66,9 +66,9 @@ export function waterFinish() {
         float glint = max(0., .5 * (wave.x + wave.y));
         vec3 color = mix(vec3(.008,.18,.24), vec3(.045,.44,.54), .5 + .25 * (wave.x + wave.y));
         color += .042 * smoothstep(.43, .5, max(cell.x, cell.y));
-        if (!spa) {
-          float lane = abs(abs(m.x) - 1.9);
-          float end = abs(m.y) - 10.8;
+        if (!fountain) {
+          float lane = abs(abs(m.x) - size.x * .25);
+          float end = abs(m.y) - size.y * .5 + 1.2;
           if ((lane < .09 && end < 0.) || (lane < .55 && abs(end) < .1)) color *= .32;
         }
         color += .19 * glint * glint * glint * glint;

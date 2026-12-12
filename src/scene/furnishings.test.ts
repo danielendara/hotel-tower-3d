@@ -55,7 +55,7 @@ it('replaces every display, surface and upload range when changing floors', () =
     fittings.show(floor);
     expect(pool('floor').count).toBe(1);
     expect(pool('screen').count).toBeGreaterThanOrEqual(2);
-    expect(pool('water').count).toBe(floor.hero === 'amenitiesDeck' ? 3 : floor.hero === 'grandLobby' ? 1 : 0);
+    expect(pool('water').count).toBe(floor.hero === 'grandLobby' ? 2 : 0);
     for (const mesh of fittings.group.children) {
       if (!(mesh instanceof THREE.InstancedMesh)) continue;
       expect(mesh.visible).toBe(mesh.count > 0);

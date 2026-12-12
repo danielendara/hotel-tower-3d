@@ -18,7 +18,9 @@ Interactive 3D exploded-view architectural maquette of a **theoretical** 50-floo
 
 ## Model proportions
 
-The 50 storeys rise 185.4 m to the roof slab. A stepped 7.2 m screen encloses the rooftop plant. The four-storey podium measures 52 × 40 m, the main shaft 36 × 30 m and the upper suites and lounge 32 × 28 m. The exterior and cutaways share these dimensions in `src/scene/footprint.ts`. Standard guest floors have two rows of eight rooms around a 7 × 7 m central core.
+The 50 storeys rise 185.4 m to the roof slab. A stepped 7.2 m screen encloses the rooftop plant. The four-storey podium measures 52 × 40 m, the main shaft 36 × 30 m and the upper suites and lounge 32 × 28 m. The exterior and cutaways share these dimensions in `src/scene/footprint.ts`. Standard guest floors have two rows of eight rooms around a 7 × 7 m guest lift bank. Three stair enclosures, a utility chase and two service lifts stack through all 50 cutaways.
+
+The [floor-by-floor feasibility audit](FEASIBILITY.md) explains the pool move, high-rise egress assumptions, operational tradeoffs and outstanding engineering checks.
 
 These dimensions describe a concept model. The core, columns and transfer floors are schematic. The model does not calculate loads, wind response or structural capacity.
 
@@ -28,7 +30,7 @@ The façade approximates a reflected skyline using the viewing angle and elevati
 
 **Ember XXV** occupies the entire 5.4 m high storey at level 25, 90 m above the street. Hotel guests and city diners can sit at the open grill, book the private table for eight or take a curved window booth. Select the steakhouse shortcut, visit tour stop 5 or open `#mode=floor&floor=25&light=dusk`. The hotel has 31 standard guest floors, five club floors and five suite floors (586 keys).
 
-Selecting a floor loads the furnishing module once. The floor slab, lift core and tour landmarks are available while it loads. Each floor reuses the same instance buffers for furniture, planting, brass accents, lamps, water and contact shadows. The program distinguishes 16 standard rooms, 12 club rooms and six suites per respective floor. Public levels have their own layouts, including the 25 m lap pool on level 5 and the rooftop bar on level 50.
+Selecting a floor loads the furnishing module once. The floor slab, lift core and tour landmarks are available while it loads. Each floor reuses the same instance buffers for furniture, planting, brass accents, lamps, water and contact shadows. The program distinguishes 16 standard rooms, 12 club rooms and six suites per respective floor. Public levels have their own layouts, including a 15 m garden pool on level 1, a dry wellness deck on level 5 and the rooftop bar on level 50.
 
 The lift core bears an illuminated floor number. The model includes check-in kiosks in the lobby, conference displays on the meeting floors, equipment monitoring panels on the plant floors and media walls in the rooms. These are visual details. They show static graphics and collect no data.
 

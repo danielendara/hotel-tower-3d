@@ -7,7 +7,7 @@ import {
   TOWER_FLOORS,
   type BandId,
 } from '../data/tower-manifest';
-import { CORE_WIDTH } from './footprint';
+import { CORE_WIDTH, RISER, SERVICE, STAIRS } from './footprint';
 import { coreVolumeMaterial } from './materials';
 
 export const BAND_GAP_M = 7;
@@ -104,13 +104,13 @@ export function createExplodeRig(root: THREE.Group, totalHeight: number): Explod
   });
   if (!batches.length) return null;
 
-  // Full-height core column: nested inside the per-floor cores while closed,
-  // revealed as the bands separate. Grows with the stack so it always spans.
-  const column = new THREE.Mesh(
-    new THREE.BoxGeometry(CORE_WIDTH, 1, CORE_WIDTH),
-    coreVolumeMaterial(),
-  );
+  // One batch spans the gaps. Only the parent transform changes during explosion.
+  const shafts = [{ x: 0, w: CORE_WIDTH, d: CORE_WIDTH }, ...STAIRS, SERVICE, RISER];
+  const column = new THREE.InstancedMesh(new THREE.BoxGeometry(), coreVolumeMaterial(), shafts.length);
+  const transform = new THREE.Matrix4();
+  shafts.forEach(({ x, w, d }, i) => column.setMatrixAt(i, transform.makeScale(w, 1, d).setPosition(x, 0, 0)));
   column.name = 'core-column';
+  column.userData.levels = shafts.map(() => 0);
   column.position.y = totalHeight / 2;
   column.scale.y = totalHeight;
   root.add(column);
