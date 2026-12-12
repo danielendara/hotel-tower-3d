@@ -128,7 +128,12 @@ function boot(): void {
 
   // ---- Phase 2: explode rig + cutaway shell (additive; tower untouched) ----
   const explodeRig: ExplodeRig | null = createExplodeRig(tower, heightM);
+  // Only translation changes during orbit and slide. Rebuild the local corners
+  // on a new selection or when the lazy furnishing batch first arrives.
+  let plateFloor = -1;
+  let plateCorners: THREE.Vector3[] = [];
   const shell: CutawayShell = createCutawayShell(() => {
+    plateFloor = -1;
     // An active slide already has a frame queued for the new detail.
     if (!tweenActive) paint();
   });
@@ -164,6 +169,7 @@ function boot(): void {
   const camFromTarget = new THREE.Vector3();
   let camFromDist = 0;
   const camFromDir = new THREE.Vector3(0.5, 0.35, 1).normalize();
+  const tweenDir = new THREE.Vector3();
   const camToDir = new THREE.Vector3(0.5, 0.35, 1).normalize();
   const camToTarget = new THREE.Vector3();
   let camToDist = 0;
@@ -369,7 +375,7 @@ function boot(): void {
     if (camTweenActive) {
       controls.target.lerpVectors(camFromTarget, camToTarget, eased);
       const dist = camFromDist + (camToDist - camFromDist) * eased;
-      const dir = camFromDir.clone().lerp(camToDir, eased);
+      const dir = tweenDir.copy(camFromDir).lerp(camToDir, eased);
       if (dir.lengthSq() < 1e-8) dir.copy(camToDir);
       dir.normalize();
       camera.position.copy(controls.target).addScaledVector(dir, dist);
@@ -737,6 +743,17 @@ function boot(): void {
     }
   });
 
+  const dimensions = new WeakMap<HTMLElement, { w: number; h: number }>();
+  function labelSize(el: HTMLElement) {
+    let size = dimensions.get(el);
+    if (!size) {
+      el.hidden = false;
+      size = { w: el.offsetWidth, h: el.offsetHeight };
+      dimensions.set(el, size);
+    }
+    return size;
+  }
+
   function positionLabels(): void {
     if (!bandLabels) return;
     const rect = container.getBoundingClientRect();
@@ -750,10 +767,14 @@ function boot(): void {
     // world-box corners projected to container px. Chips must not touch it.
     let plate: { l: number; r: number; t: number; b: number } | null = null;
     if (state.mode === 'floorIsolate' && shell.floor >= 1) {
-      ctx.scene.updateMatrixWorld(true);
+      if (plateFloor !== shell.floor) {
+        const bounds = new THREE.Box3().setFromObject(shell.group);
+        plateCorners = boxCorners(bounds).map(corner => corner.sub(shell.group.position));
+        plateFloor = shell.floor;
+      }
       plate = { l: Infinity, r: -Infinity, t: Infinity, b: -Infinity };
-      for (const c of boxCorners(new THREE.Box3().setFromObject(shell.group))) {
-        v.copy(c).project(camera);
+      for (const c of plateCorners) {
+        v.copy(c).add(shell.group.position).project(camera);
         const px = (v.x * 0.5 + 0.5) * rect.width;
         const py = (-v.y * 0.5 + 0.5) * rect.height;
         plate.l = Math.min(plate.l, px);
@@ -788,9 +809,7 @@ function boot(): void {
         chip.hidden = true;
         continue;
       }
-      chip.hidden = false;
-      const cw = chip.offsetWidth || 150;
-      const ch = chip.offsetHeight || 22;
+      const { w: cw, h: ch } = labelSize(chip);
       let tx = ax + 10;
       if (tx + cw > safeRight - 2) {
         tx = state.mode === 'exploded' ? safeRight - 2 - cw : ax - 10 - cw;
@@ -835,6 +854,7 @@ function boot(): void {
           }
         }
       }
+      if (p.chip.hidden) p.chip.hidden = false;
       p.chip.style.transform = `translate(${p.tx.toFixed(1)}px, ${p.ty.toFixed(1)}px)`;
       chipRects.push({ l: p.tx, t: p.ty, r: p.tx + p.cw, b: p.ty + p.ch });
     }
@@ -844,14 +864,13 @@ function boot(): void {
       const selected = TOWER_FLOORS[state.selectedFloor - 1]!;
       const chip = bandChips.get(selected.band);
       if (chip?.hidden) {
-        chip.hidden = false;
-        const w = chip.offsetWidth;
-        const h = chip.offsetHeight;
+        const { w, h } = labelSize(chip);
         const [spot] = placeLabels(
           [{ id: selected.band, w, h, ax: plate.l, ay: plate.t }],
           { l: safe.x, t: safe.y, r: safeRight, b: safeBottom }, [plate, ...chipRects], GAP,
         );
         if (spot) {
+          chip.hidden = false;
           chip.style.transform = `translate(${spot.x}px, ${spot.y}px)`;
           chipRects.push({ l: spot.x, t: spot.y, r: spot.x + w, b: spot.y + h });
         } else chip.hidden = true;
@@ -934,14 +953,15 @@ function boot(): void {
     anchors.forEach((a, i) => {
       const el = roomLabelEl(i);
       if (!el) return;
-      el.textContent = a.text;
-      el.dataset.room = a.id;
-      el.hidden = false;
+      if (el.dataset.room !== a.id || el.textContent !== a.text) {
+        el.textContent = a.text;
+        el.dataset.room = a.id;
+        dimensions.delete(el);
+      }
       v.copy(a.world).project(camera);
       requests.push({
         id: String(i),
-        w: el.offsetWidth || 90,
-        h: el.offsetHeight || 22,
+        ...labelSize(el),
         ax: (v.x * 0.5 + 0.5) * rect.width,
         ay: (-v.y * 0.5 + 0.5) * rect.height,
       });
@@ -962,6 +982,7 @@ function boot(): void {
         el.hidden = true;
         return;
       }
+      if (el.hidden) el.hidden = false;
       el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
       boxes.set(r.id, { l: p.x, t: p.y, r: p.x + r.w, b: p.y + r.h });
     });
@@ -1081,7 +1102,8 @@ function boot(): void {
       return;
     }
     ensureCameraFrame();
-    paint();
+    if (state.mode === 'overview') paint();
+    else snapCamera();
   }
 
   controls.addEventListener('change', () => {
@@ -1095,10 +1117,8 @@ function boot(): void {
     canvas,
     camera,
     controls,
-    onInteract: () => {
-      paint();
-      scheduleDamp(48);
-    },
+    // controls.update() already fires the change handler synchronously.
+    onInteract: () => scheduleDamp(48),
   });
 
   for (const btn of orbitButtons) {
@@ -1178,6 +1198,8 @@ function boot(): void {
     if (resizeDebounce) clearTimeout(resizeDebounce);
     resizeDebounce = setTimeout(() => {
       resizeDebounce = undefined;
+      for (const el of bandChips.values()) dimensions.delete(el);
+      for (const el of roomLabelEls) dimensions.delete(el);
       const dprChanged = ctx.refreshPixelRatio();
       if (dprChanged) {
         const { w, h } = sizeFromContainer();
@@ -1309,7 +1331,6 @@ function boot(): void {
   replaceHash();
   updateHeightExtent();
   kickoff();
-  if (state.mode !== 'overview') snapCamera();
 }
 
 boot();

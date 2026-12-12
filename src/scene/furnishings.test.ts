@@ -47,3 +47,26 @@ describe('furnished cutaways', () => {
     expect(shell.group.visible).toBe(false);
   });
 });
+
+it('replaces every display, surface and upload range when changing floors', () => {
+  const fittings = createFurnishings();
+  const pool = (name: string) => fittings.group.getObjectByName(name) as THREE.InstancedMesh;
+  for (const floor of TOWER_FLOORS) {
+    fittings.show(floor);
+    expect(pool('floor').count).toBe(1);
+    expect(pool('screen').count).toBeGreaterThanOrEqual(2);
+    expect(pool('water').count).toBe(floor.hero === 'amenitiesDeck' ? 3 : floor.hero === 'grandLobby' ? 1 : 0);
+    for (const mesh of fittings.group.children) {
+      if (!(mesh instanceof THREE.InstancedMesh)) continue;
+      expect(mesh.visible).toBe(mesh.count > 0);
+      if (!mesh.visible) continue;
+      for (const attr of [mesh.instanceMatrix, mesh.instanceColor]) {
+        if (attr) expect(attr.updateRanges).toEqual([{ start: 0, count: mesh.count * attr.itemSize }]);
+      }
+      // Cross-check the inline extent calculation against Three's geometry bounds.
+      const predicted = mesh.boundingBox!.clone().expandByScalar(.0001);
+      mesh.computeBoundingBox();
+      expect(predicted.containsBox(mesh.boundingBox!), floor.label + ' ' + mesh.name).toBe(true);
+    }
+  }
+});

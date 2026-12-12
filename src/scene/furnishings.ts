@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { FloorSpec } from '../data/tower-manifest';
 import { setInteriorLight } from './heroInterior';
+import { cushionGeometry, displayFinish, floorFinish, frondGeometry, waterFinish } from './interiorFinishes';
 import { furnishFloor, type DrawPart } from './interiorPlan';
 
 export interface Furnishings {
@@ -14,6 +15,8 @@ export function createFurnishings(): Furnishings {
   const group = new THREE.Group();
   group.name = 'furnishings';
   const solid = new THREE.MeshStandardMaterial({ roughness: 0.72, metalness: 0.05, vertexColors: true });
+  const foliage = solid.clone();
+  foliage.side = THREE.DoubleSide;
   const brass = new THREE.MeshStandardMaterial({ color: 0xffcc78, metalness: 0.28, roughness: 0.36 });
   const light = new THREE.MeshBasicMaterial({ color: 0xffdb87 });
   // Contact shadows and warm pools under lamps share one radial falloff.
@@ -22,53 +25,32 @@ export function createFurnishings(): Furnishings {
     transparent: true, depthWrite: false,
     vertexShader: `
       varying vec2 p;
-      varying float lamp;
+      varying vec2 kind;
       void main() {
-        lamp = instanceColor.r;
+        kind = instanceColor.rb;
         p = 2. * uv - 1.;
         gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.);
       }`,
     fragmentShader: `
       varying vec2 p;
-      varying float lamp;
+      varying vec2 kind;
       uniform float lampStrength;
       void main() {
-        vec4 tint = lamp > 0. ? vec4(1., .48, .095, lampStrength) : vec4(.025, .012, .006, .36);
-        tint.a *= 1. - smoothstep(.08, 1., dot(p,p));
+        vec4 tint = kind.x > 0. ? vec4(1., .48, .095, lampStrength) : vec4(.025, .012, .006, .36);
+        float r = kind.y > .9 ? max(abs(p.x), abs(p.y)) : dot(p,p);
+        tint.a *= 1. - smoothstep(kind.y > .9 ? .52 : .08, 1., r);
         gl_FragColor = tint;
         #include <colorspace_fragment>
       }`,
   });
 
-  // Static ripples and lane markings, evaluated only on the three water surfaces.
-  const water = new THREE.ShaderMaterial({
-    uniforms: { brightness: { value: 1 } },
-    vertexShader: `
-      varying vec2 p;
-      varying vec2 size;
-      void main() {
-        p = uv - 0.5;
-        size = vec2(instanceMatrix[0].x, instanceMatrix[2].z);
-        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.);
-      }`,
-    fragmentShader: `
-      varying vec2 p;
-      varying vec2 size;
-      uniform float brightness;
-      void main() {
-        bool spa = size.x == size.y;
-        float edge = spa ? length(p) : max(abs(p.x), abs(p.y));
-        if (edge > .5) discard;
-        vec2 m = p * size;
-        float wave = sin(6. * m.y + 1.4 * sin(3. * m.x + m.y)) + sin(4. * m.x - 5. * m.y);
-        vec3 color = mix(vec3(.015,.22,.27), vec3(.09,.64,.67), .55 + .21 * wave);
-        color += .23 * smoothstep(1.1, 2., wave);
-        color *= 1. - .42 * smoothstep(.4, .5, edge);
-        if (!spa) color += .52 * (1. - smoothstep(.03, .09, abs(abs(m.x) - 1.25)));
-        gl_FragColor = vec4(color * brightness, 1.);
-        #include <colorspace_fragment>
-      }`,
+  const water = waterFinish();
+  const flooring = floorFinish();
+  const display = displayFinish();
+  const glazing = new THREE.MeshBasicMaterial({
+    color: 0x87c6cc, opacity: 0.23, transparent: true, depthWrite: false, side: THREE.DoubleSide,
   });
+  glazing.forceSinglePass = true;
 
   // Bake a darker toe into reusable geometry for depth without shadow maps.
   function tinted(geometry: THREE.BufferGeometry) {
@@ -83,6 +65,7 @@ export function createFurnishings(): Furnishings {
 
   function batch(geo: THREE.BufferGeometry, material: THREE.Material, capacity: number) {
     const mesh = new THREE.InstancedMesh(geo, material, capacity);
+    mesh.boundingBox = new THREE.Box3();
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.frustumCulled = false;
     mesh.count = 0;
@@ -90,15 +73,23 @@ export function createFurnishings(): Furnishings {
     return mesh;
   }
   const cube = tinted(new THREE.BoxGeometry());
+  const horizontal = new THREE.PlaneGeometry().rotateX(-Math.PI / 2);
+  const vertical = new THREE.PlaneGeometry();
   const pools = {
+    floor: batch(horizontal, flooring, 1),
+    cushion: batch(tinted(cushionGeometry()), solid, 128),
+    screen: batch(vertical, display, 64),
+    glass: batch(vertical, glazing, 8),
     box: batch(cube, solid, 1024),
     round: batch(tinted(new THREE.CylinderGeometry(0.5, 0.5, 1, 16)), solid, 256),
-    leaf: batch(tinted(new THREE.IcosahedronGeometry(0.5, 0)), solid, 256),
+    leaf: batch(tinted(frondGeometry()), foliage, 256),
     gold: batch(cube, brass, 384),
     glow: batch(cube, light, 128),
-    water: batch(new THREE.PlaneGeometry().rotateX(-Math.PI / 2), water, 3),
-    shadow: batch(new THREE.PlaneGeometry().rotateX(-Math.PI / 2), shade, 160),
+    water: batch(horizontal, water, 3),
+    shadow: batch(horizontal, shade, 256),
   };
+  const batches = Object.values(pools);
+  for (const [name, mesh] of Object.entries(pools)) mesh.name = name;
   const matrix = new THREE.Matrix4();
   const size = new THREE.Vector3();
   const color = new THREE.Color();
@@ -107,24 +98,46 @@ export function createFurnishings(): Furnishings {
     if (mesh.count >= mesh.instanceMatrix.count) throw new Error('Interior pool exhausted: ' + kind);
     matrix.makeRotationY(angle).scale(size.set(w, height, d)).setPosition(x, bottom + height / 2, z);
     mesh.setMatrixAt(mesh.count, matrix);
-    if (mesh.material === solid || mesh.material === shade) mesh.setColorAt(mesh.count, color.setHex(tint));
+    if (mesh.material === solid || mesh.material === foliage || mesh.material === shade || mesh.material === display) {
+      mesh.setColorAt(mesh.count, color.setHex(tint));
+    }
+    // Compute the rotated extents in the same pass as the instance data.
+    // All geometries fit their unit box. Planar batches have no thickness.
+    const m = matrix.elements;
+    const dx = (Math.abs(m[0]) + Math.abs(m[8])) / 2;
+    const dz = (Math.abs(m[2]) + Math.abs(m[10])) / 2;
+    const bounds = mesh.boundingBox!;
+    bounds.min.min(size.set(x - dx, bottom, z - dz));
+    bounds.max.max(size.set(x + dx, bottom + height, z + dz));
     mesh.count++;
   };
 
   function show(floor: FloorSpec) {
-    for (const mesh of Object.values(pools)) mesh.count = 0;
+    flooring.uniforms.timber!.value = floor.archetype === 'rooftop';
+    flooring.uniforms.plant!.value = floor.archetype === 'mechanical';
+    for (const mesh of batches) {
+      mesh.count = 0;
+      mesh.boundingBox!.makeEmpty();
+    }
     furnishFloor(floor, draw);
-    for (const mesh of Object.values(pools)) {
+    for (const mesh of batches) {
       mesh.visible = mesh.count > 0;
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      mesh.computeBoundingBox();
+      if (!mesh.visible) continue;
+      for (const attr of [mesh.instanceMatrix, mesh.instanceColor]) {
+        if (!attr) continue;
+        attr.clearUpdateRanges();
+        attr.addUpdateRange(0, mesh.count * attr.itemSize);
+        attr.needsUpdate = true;
+      }
     }
   }
   function setDusk(dusk: boolean) {
     setInteriorLight(solid, dusk);
+    setInteriorLight(foliage, dusk);
     shade.uniforms.lampStrength!.value = dusk ? 0.56 : 0.1;
-    water.uniforms.brightness!.value = dusk ? 0.58 : 1;
+    flooring.uniforms.dusk!.value = dusk;
+    water.uniforms.dusk!.value = dusk;
+    display.uniforms.dusk!.value = dusk;
     brass.color.setHex(dusk ? 0xffe4ab : 0xffcc78);
     light.color.setHex(dusk ? 0xffc474 : 0xffdb87);
   }

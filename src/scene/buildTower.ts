@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { TOWER_FLOORS } from '../data/tower-manifest';
-import { facadeGlassMaterial, shadowMaterial } from './materials';
+import { facadeGlassMaterial, shadowMaterial, windowLightMaterial } from './materials';
 import { footprint, GUEST_BAYS, PODIUM, SHAFT } from './footprint';
 import type { TowerBounds } from './fitCamera';
 
@@ -12,27 +12,27 @@ const SLAB = 0.36;
 // Floor membership travels with each batch. Setbacks and vents can have
 // different part counts without introducing a draw call per storey.
 class Batch {
-  private matrices: THREE.Matrix4[] = [];
+  private matrices: number[] = [];
   private levels: number[] = [];
-  private colors: THREE.Color[] = [];
+  private colors: number[] = [];
+  private color = new THREE.Color();
 
   add(level: number, color: number | THREE.Color, x: number, y: number, z: number,
       w: number, h: number, d: number, angle = 0): void {
-    const matrix = new THREE.Matrix4().makeRotationY(angle);
-    matrix.scale(new THREE.Vector3(w, h, d)).setPosition(x, y, z);
-    this.matrices.push(matrix);
+    // Store the four columns directly, without allocating per-part transforms.
+    const sin = Math.sin(angle), cos = Math.cos(angle);
+    this.matrices.push(cos * w, 0, -sin * w, 0, 0, h, 0, 0, sin * d, 0, cos * d, 0, x, y, z, 1);
     this.levels.push(level);
-    this.colors.push(new THREE.Color(color));
+    const c = this.color.set(color);
+    this.colors.push(c.r, c.g, c.b);
   }
 
   build(name: string, material: THREE.Material, geometry: THREE.BufferGeometry = new THREE.BoxGeometry()) {
     const mesh = new THREE.InstancedMesh(geometry, material, this.levels.length);
     mesh.name = name;
     mesh.userData.levels = this.levels;
-    this.matrices.forEach((matrix, i) => {
-      mesh.setMatrixAt(i, matrix);
-      mesh.setColorAt(i, this.colors[i]!);
-    });
+    mesh.instanceMatrix.array.set(this.matrices);
+    mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.colors), 3);
     return mesh;
   }
 }
@@ -81,7 +81,6 @@ export function buildTower(): TowerBuildResult {
 
     if (dining) {
       trim.add(level, BRONZE, 0, base + 0.15, 0, w + 2, 0.3, d + 2);
-      lights.add(level, 0xffab50, 0, top - SLAB - 0.1, 0, w + 1.9, 0.2, d + 1.9);
     }
     for (let side = 0; side < 4; side++) {
       const angle = side * Math.PI / 2;
@@ -102,6 +101,14 @@ export function buildTower(): TowerBuildResult {
           part(trim, 0x61717a, 0, base + 0.32 + i * 0.56, 0.17, span, 0.16, 0.38);
         }
         continue;
+      }
+      if (dining) part(lights, 0xffb35f, 0, top - SLAB - .11, .93, span + 1.86, .22, 1);
+      if (roof) {
+        for (let tier = 0; tier < 3; tier++) {
+          const span = (side % 2 ? 14 : 22) - tier * (side % 2 ? 4 : 6);
+          const inset = (side % 2 ? 22 : 14) / 2 - tier * (side % 2 ? 3 : 2);
+          part(lights, 0xffc671, 0, top + tier * 2.4 + 2.27, inset + .42 - edge, span + .8, .19, 1);
+        }
       }
       for (let i = 0; i < count; i++) {
         const x = (i + 0.5) * pitch - span / 2;
@@ -150,6 +157,15 @@ export function buildTower(): TowerBuildResult {
       }
     }
     if (level === 1) {
+      // Ribbed canopy, lit soffit and paired bronze entry portals.
+      for (let i = -8; i <= 8; i++) trim.add(level, SLATE, i, 4.95, 23, .12, .12, 6.72);
+      lights.add(level, 0xffcc76, 0, 4.47, 26.27, 16.95, .2, 1);
+      for (const x of [-2, 2]) {
+        trim.add(level, SLATE, x, 1.96, 20.96, 3.6, 3.92, .22);
+        for (const dx of [-1.74, 0, 1.74]) trim.add(level, BRONZE, x + dx, 1.96, 21.1, .14, 3.92, .21);
+        for (const dx of [-.28, .28]) trim.add(level, STONE, x + dx, 1.43, 21.18, .09, 1.3, .16);
+        trim.add(level, BRONZE, x, 3.98, 21.1, 3.66, .16, .24);
+      }
       trim.add(level, SLATE, 0, 4.45, d / 2 + 3, 17, 0.55, 6.5);
       trim.add(level, BRONZE, 0, 4.8, d / 2 + 3, 17.5, 0.22, 6.9);
       for (const x of [-4, 4]) trim.add(level, BRONZE, x, 2, d / 2 + 0.8, 0.52, 4, 0.52);
@@ -171,28 +187,28 @@ export function buildTower(): TowerBuildResult {
 
   const solid = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0.09 });
   const facade = facadeGlassMaterial();
-  const glow = new THREE.PlaneGeometry(1, 1, 1, 2);
-  // Dim the sill and lintel, with the brightest strip at eye height.
-  glow.setAttribute('color', new THREE.Float32BufferAttribute([
-    0.54, 0.42, 0.34, 0.54, 0.42, 0.34,
-    1, 1, 1, 1, 1, 1,
-    0.41, 0.31, 0.24, 0.41, 0.31, 0.24,
-  ], 3));
-  const windows = lights.build('window-lights', new THREE.MeshBasicMaterial({ vertexColors: true }), glow);
+  const pane = new THREE.PlaneGeometry();
+  const windows = lights.build('window-lights', windowLightMaterial(), pane);
   windows.visible = false;
   root.add(cores.build('floor-cores', solid), slabs.build('floor-slab-edges', solid),
-    trim.build('architectural-trim', solid), glass.build('facade-bays', facade, new THREE.PlaneGeometry()),
+    trim.build('architectural-trim', solid), glass.build('facade-bays', facade, pane),
     windows);
 
   const site = new Batch();
   site.add(0, 0xa49885, 0, -0.85, 0, 64, 0.8, 56);
   site.add(0, STONE, 0, -0.23, 0, 62, 0.46, 54);
+  site.add(0, SLATE, 0, .032, 24, 11, .064, 6);
   for (const sign of [-1, 1]) {
+    for (const offset of [4.8, 5.2]) site.add(0, BRONZE, sign * offset, .078, 24, .12, .034, 6);
     for (const x of [12, 19, 26]) {
       site.add(0, BRONZE, sign * x, 0.52, 23.5, 3.6, 1.04, 3.6);
       site.add(0, 0x42614b, sign * x, 1.23, 23.5, 3.25, 0.5, 3.25);
       site.add(0, 0x684737, sign * x, 2.2, 23.5, 0.38, 1.65, 0.38);
-      trees.add(0, 0x507859, sign * x, 4.2, 23.5, 1.78, 2.25, 1.78);
+      for (let i = 0; i < 3; i++) {
+        const a = i * 2.09 + x;
+        trees.add(0, i ? 0x507859 : 0x6b8f54, sign * x + .76 * Math.sin(a),
+          4.25 - i * .46, 23.5 + .76 * Math.cos(a), 1.35, 1.91, 1.35);
+      }
     }
   }
   root.add(site.build('plinth', solid), trees.build('trees', solid, new THREE.IcosahedronGeometry(1, 1)));
