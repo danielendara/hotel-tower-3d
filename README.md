@@ -2,7 +2,7 @@
 
 Interactive 3D exploded-view architectural maquette of a **theoretical** 50-floor high-rise hotel. Everything is procedural geometry: no real hotel brands, no copied floor plans, no downloaded textures, fonts or images. Vanilla Three.js plus a plain DOM HUD, shipped as a static Vite site with no backend.
 
-**Live URL:** pending (`<app>.amplify.app`, unlisted)
+**Live URL:** https://hotel-tower-3d.amplify.app (unlisted)
 
 ## Features
 
