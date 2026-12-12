@@ -51,3 +51,24 @@ describe('hotel geometry', () => {
     }
   });
 });
+
+it('updates just the old and new floors while scrubbing at a fixed band separation', () => {
+  const { root, heightM } = buildTower();
+  const rig = createExplodeRig(root, heightM)!;
+  const trim = root.getObjectByName('architectural-trim') as THREE.InstancedMesh;
+  const attr = trim.instanceMatrix;
+  rig.layout(0.65, null);
+  const base = attr.array.slice();
+  attr.clearUpdateRanges();
+  rig.layout(0.65, 1);
+  attr.clearUpdateRanges();
+  rig.layout(0.65, 25);
+  const levels = trim.userData.levels as number[];
+  expect(attr.updateRanges).toHaveLength(2);
+  for (const { start, count } of attr.updateRanges) {
+    expect(levels.slice(start / 16, (start + count) / 16).every(level => level === 1 || level === 25)).toBe(true);
+  }
+  expect(levels.every((level, i) => attr.array[i * 16 + 5] === (level === 25 ? 0 : base[i * 16 + 5]))).toBe(true);
+  rig.layout(0.65, null);
+  expect(attr.array.every((v, i) => v === base[i])).toBe(true);
+});

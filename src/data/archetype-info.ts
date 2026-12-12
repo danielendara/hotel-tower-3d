@@ -19,7 +19,7 @@ export const ARCHETYPE_INFO: Record<ArchetypeId, ArchetypeInfo> = {
     name: 'Grand Lobby',
     description: 'Double-height arrival hall with mezzanine and lobby bar.',
     rooms: 0,
-    features: ['Double-height atrium', 'Reception desks', 'Lobby bar'],
+    features: ['Double-height atrium', 'Self check-in kiosks', 'Backlit lobby bar'],
   },
   meeting: {
     id: 'meeting',
@@ -27,7 +27,7 @@ export const ARCHETYPE_INFO: Record<ArchetypeId, ArchetypeInfo> = {
     name: 'Meeting & Ballroom',
     description: 'Conference rooms and column-free ballroom with pre-function lobby.',
     rooms: 0,
-    features: ['Grand ballroom', 'Breakout rooms', 'Pre-function lobby'],
+    features: ['Ballroom video wall', 'Conference displays', 'Tabletop controls'],
   },
   amenity: {
     id: 'amenity',
@@ -35,7 +35,7 @@ export const ARCHETYPE_INFO: Record<ArchetypeId, ArchetypeInfo> = {
     name: 'Pool, Spa & Fitness',
     description: 'Amenities deck with pool, spa treatment rooms and fitness hall.',
     rooms: 0,
-    features: ['25 m lap pool', 'Spa & sauna', 'Fitness hall'],
+    features: ['25 m lap pool', 'Spa treatment rooms', 'Connected treadmills'],
   },
   standardGuest: {
     id: 'standardGuest',
@@ -43,7 +43,7 @@ export const ARCHETYPE_INFO: Record<ArchetypeId, ArchetypeInfo> = {
     name: 'Standard Guest Rooms',
     description: 'Double-loaded corridor with 16 keys per floor around a central core.',
     rooms: 16,
-    features: ['16 keys per floor', 'Double-loaded corridor', 'Corner accessible rooms'],
+    features: ['16 keys per floor', 'Keyless entry', 'Art displays and charging pads'],
   },
   club: {
     id: 'club',
@@ -51,7 +51,7 @@ export const ARCHETYPE_INFO: Record<ArchetypeId, ArchetypeInfo> = {
     name: 'Executive Club Floors',
     description: 'Club-level keys with a shared lounge on each floor.',
     rooms: 12,
-    features: ['12 keys per floor', 'Club lounge', 'Quiet work library'],
+    features: ['12 keys per floor', 'Smart room controls', 'Club lounge and library'],
   },
   mechanical: {
     id: 'mechanical',
@@ -59,7 +59,7 @@ export const ARCHETYPE_INFO: Record<ArchetypeId, ArchetypeInfo> = {
     name: 'Mechanical / Transfer',
     description: 'Plant level with air handling, water storage and structural transfer.',
     rooms: 0,
-    features: ['Air handling plant', 'Water storage', 'Structural transfer'],
+    features: ['Air handling plant', 'Water storage', 'Equipment monitoring panels'],
   },
   suite: {
     id: 'suite',
@@ -67,7 +67,7 @@ export const ARCHETYPE_INFO: Record<ArchetypeId, ArchetypeInfo> = {
     name: 'Signature Suites',
     description: 'Large suites with living rooms, dining and wraparound terraces.',
     rooms: 6,
-    features: ['6 suites per floor', 'Wraparound terraces', 'Private dining rooms'],
+    features: ['6 suites per floor', 'Twin media walls', 'Spa baths and private dining'],
   },
   rooftop: {
     id: 'rooftop',
@@ -75,8 +75,20 @@ export const ARCHETYPE_INFO: Record<ArchetypeId, ArchetypeInfo> = {
     name: 'Rooftop Skyline Lounge',
     description: 'Open-air skyline lounge with bar, kitchen and crown parapet.',
     rooms: 0,
-    features: ['Skyline bar', 'Event terrace', 'Crown parapet'],
+    features: ['Skyline bar', 'Louvred terrace and fire pit', 'City viewing scopes'],
   },
+};
+
+const MEZZANINE: ArchetypeInfo = {
+  ...ARCHETYPE_INFO.lobby,
+  name: 'Lobby Mezzanine',
+  features: ['Lounge seating', 'Cafe tables', 'Digital directories'],
+};
+
+const CONFERENCE: ArchetypeInfo = {
+  ...ARCHETYPE_INFO.meeting,
+  name: 'Meeting Rooms',
+  features: ['12 boardrooms', 'Conference displays', 'Tabletop controls'],
 };
 
 const STEAKHOUSE: ArchetypeInfo = {
@@ -89,5 +101,8 @@ const STEAKHOUSE: ArchetypeInfo = {
 };
 
 export function floorInfoFor(floor: FloorSpec): ArchetypeInfo {
-  return floor.hero === 'steakhouse' ? STEAKHOUSE : ARCHETYPE_INFO[floor.archetype];
+  if (floor.hero === 'steakhouse') return STEAKHOUSE;
+  if (floor.archetype === 'lobby' && !floor.hero) return MEZZANINE;
+  if (floor.archetype === 'meeting' && !floor.hero) return CONFERENCE;
+  return ARCHETYPE_INFO[floor.archetype];
 }

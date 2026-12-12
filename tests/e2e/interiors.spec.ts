@@ -42,3 +42,19 @@ test('steakhouse shortcut opens the full dining floor and the listing survives f
   await page.goto('/?nowebgl=1');
   await expect(page.locator('.floor-list')).toContainText('Ember XXV Steakhouse');
 });
+
+test('one keyboard orbit draws a single frame with room labels in place', async ({ page }) => {
+  await page.goto('/?debug=1#mode=floor&floor=12');
+  await page.waitForFunction(() => (window.__tower?.getStats().calls ?? 0) > 13);
+  await expect(page.locator('#floor-features')).toContainText('Keyless entry');
+  const canvas = page.locator('#tower-canvas');
+  await canvas.focus();
+  // Count only the synchronous response to the orbit, excluding resize callbacks.
+  const frames = await canvas.evaluate(el => {
+    const before = window.__tower!.getRenderCount();
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    return window.__tower!.getRenderCount() - before;
+  });
+  expect(frames).toBe(1);
+  await expect(page.locator('.room-label:not([hidden])')).toHaveCount(4);
+});

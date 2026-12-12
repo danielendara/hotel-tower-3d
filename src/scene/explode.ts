@@ -4,7 +4,6 @@
 import * as THREE from 'three';
 import {
   ALL_BANDS,
-  expectedBandForLevel,
   TOWER_FLOORS,
   type BandId,
 } from '../data/tower-manifest';
@@ -13,18 +12,28 @@ import { coreVolumeMaterial } from './materials';
 
 export const BAND_GAP_M = 7;
 
-function cumulativeBaseY(floorIndex: number): number {
-  let y = 0;
-  for (let i = 0; i < floorIndex; i += 1) {
-    const f = TOWER_FLOORS[i];
-    if (f) y += f.heightM;
-  }
-  return y;
+// Precompute the vertical program once. Both the elevator and labels need it on every frame.
+const bandIndices = TOWER_FLOORS.map(floor => ALL_BANDS.indexOf(floor.band));
+const floorCenters: number[] = [];
+const bandCenters = new Map<BandId, number>();
+let height = 0;
+for (const floor of TOWER_FLOORS) {
+  floorCenters.push(height + floor.heightM / 2);
+  height += floor.heightM;
+}
+for (const id of ALL_BANDS) {
+  const floors = TOWER_FLOORS.filter(f => f.band === id);
+  const first = floors[0]!;
+  const last = floors[floors.length - 1]!;
+  const bottom = floorCenters[first.level - 1]! - first.heightM / 2;
+  const top = floorCenters[last.level - 1]! + last.heightM / 2;
+  bandCenters.set(id, (bottom + top) / 2);
 }
 
 export function bandIndexForLevel(level: number): number {
-  const idx = ALL_BANDS.indexOf(expectedBandForLevel(level));
-  return idx < 0 ? 0 : idx;
+  const index = bandIndices[level - 1];
+  if (index === undefined) throw new Error(`Invalid level: ${level}`);
+  return index;
 }
 
 export function bandOffsetY(bandIndex: number, explodeT: number): number {
@@ -58,10 +67,7 @@ export function prettyBandName(id: string): string {
 }
 
 export function floorCenterY(level: number, explodeT: number): number {
-  const idx = level - 1;
-  const spec = TOWER_FLOORS[idx];
-  const h = spec ? spec.heightM : 3.6;
-  return cumulativeBaseY(idx) + h / 2 + bandOffsetY(bandIndexForLevel(level), explodeT);
+  return floorCenters[level - 1]! + bandOffsetY(bandIndexForLevel(level), explodeT);
 }
 
 export interface ExplodeRig {
@@ -86,10 +92,17 @@ export function createExplodeRig(root: THREE.Group, totalHeight: number): Explod
       mesh.boundingSphere.center.y += travel / 2;
       mesh.boundingSphere.radius += travel / 2;
     }
-    return [{ mesh, levels, base: mesh.instanceMatrix.array.slice() }];
+    // Each level is contiguous within a batch. Static site parts (level zero) stay put.
+    const spans = [];
+    for (let i = 0; i < levels.length;) {
+      const level = levels[i]!;
+      const start = i * 16;
+      while (i < levels.length && levels[i] === level) i++;
+      if (level) spans.push({ level, start, end: i * 16, travel: bandOffsetY(bandIndexForLevel(level), 1) });
+    }
+    return [{ mesh, spans, base: mesh.instanceMatrix.array.slice() }];
   });
   if (!batches.length) return null;
-  const offsets = TOWER_FLOORS.map(f => bandOffsetY(bandIndexForLevel(f.level), 1));
 
   // Full-height core column: nested inside the per-floor cores while closed,
   // revealed as the bands separate. Grows with the stack so it always spans.
@@ -102,21 +115,39 @@ export function createExplodeRig(root: THREE.Group, totalHeight: number): Explod
   column.scale.y = totalHeight;
   root.add(column);
 
-  let lastT = -1;
+  let lastT = 0;
   let lastSel: number | null = null;
 
   function layout(explodeT: number, selectedFloor: number | null): void {
-    for (const { mesh, levels, base } of batches) {
-      const data = mesh.instanceMatrix.array;
-      if (lastSel !== selectedFloor) data.set(base);
-      for (let i = 0; i < levels.length; i++) {
-        const level = levels[i]!;
-        const start = i * 16;
-        // Column-major matrix: only translation Y changes during a tween.
-        data[start + 13] = base[start + 13]! + (level ? offsets[level - 1]! * explodeT : 0);
-        if (level === selectedFloor) data.fill(0, start, start + 12);
+    const moving = lastT !== explodeT;
+    for (const { mesh, spans, base } of batches) {
+      const attr = mesh.instanceMatrix;
+      const data = attr.array;
+      let dirty = false;
+      for (const { level, start, end, travel } of spans) {
+        const hide = level === selectedFloor;
+        if (lastSel !== selectedFloor && (hide || level === lastSel)) {
+          // Only the two changing floors need a new basis. Preserve their current Y.
+          for (let j = start; j < end; j += 16) {
+            if (hide) data.fill(0, j, j + 12);
+            else for (let k = j; k < j + 12; k++) data[k] = base[k]!;
+          }
+          if (!moving && mesh.visible) attr.addUpdateRange(start, end - start);
+          dirty = true;
+        }
+        if (moving && travel) {
+          const dy = travel * explodeT;
+          for (let j = start + 13; j < end; j += 16) data[j] = base[j]! + dy;
+          dirty = true;
+        }
       }
-      mesh.instanceMatrix.needsUpdate = true;
+      if (!dirty) continue;
+      // Hidden dusk panes can accumulate several changes before the next upload.
+      if (moving || !mesh.visible) {
+        attr.clearUpdateRanges();
+        attr.addUpdateRange(0, data.length);
+      }
+      attr.needsUpdate = true;
     }
     lastT = explodeT;
     lastSel = selectedFloor;
@@ -131,16 +162,9 @@ export function createExplodeRig(root: THREE.Group, totalHeight: number): Explod
   }
 
   function bandCenterY(bandId: BandId, explodeT: number): number {
-    const levels = TOWER_FLOORS.filter((f) => f.band === bandId).map((f) => f.level);
-    const first = levels[0] ?? 1;
-    const last = levels[levels.length - 1] ?? 1;
-    const y0 = cumulativeBaseY(first - 1);
-    const lastSpec = TOWER_FLOORS[last - 1];
-    const y1 = cumulativeBaseY(last - 1) + (lastSpec ? lastSpec.heightM : 3.6);
-    return (y0 + y1) / 2 + bandOffsetY(ALL_BANDS.indexOf(bandId), explodeT);
+    return bandCenters.get(bandId)! + bandOffsetY(ALL_BANDS.indexOf(bandId), explodeT);
   }
 
-  layout(0, null);
   return {
     layout,
     needsLayout,

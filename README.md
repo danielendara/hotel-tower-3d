@@ -22,7 +22,7 @@ The 50 storeys rise 185.4 m to the roof slab. A stepped 7.2 m screen encloses th
 
 These dimensions describe a concept model. The core, columns and transfer floors are schematic. The model does not calculate loads, wind response or structural capacity.
 
-The façade approximates reflected sky using the viewing angle and elevation. At dusk a second set of panes adds warm light. A soft contact shadow anchors the plinth. Each instance records its floor so the explode animation can move the glazing, fins, planting and rooftop screen together.
+The façade approximates a reflected skyline using the viewing angle and elevation. At dusk a second set of panes adds warm light. A soft contact shadow anchors the plinth. Each instance records its floor so the explode animation can move the glazing, fins, planting and rooftop screen together.
 
 ## Interior rendering
 
@@ -30,7 +30,9 @@ The façade approximates reflected sky using the viewing angle and elevation. At
 
 Selecting a floor loads the furnishing module once. The floor slab, lift core and tour landmarks are available while it loads. Each floor reuses the same instance buffers for furniture, planting, brass accents, lamps, water and contact shadows. The program distinguishes 16 standard rooms, 12 club rooms and six suites per respective floor. Public levels have their own layouts, including the 25 m lap pool on level 5 and the rooftop bar on level 50.
 
-Tile joints, timber boards and sunburst inlays use geometry. A static shader draws the pool surface. Neither requires image assets or an idle animation loop.
+The lift core bears an illuminated floor number. The model includes check-in kiosks in the lobby, conference displays on the meeting floors, equipment monitoring panels on the plant floors and media walls in the rooms. These are visual details. They show static graphics and collect no data.
+
+Procedural shaders draw limestone joints, teak decking, pool mosaics and screen graphics. Each floor finish uses one plane. Soft contact shadows, rounded upholstery and glass rails share batches across floors. The model uses no image assets or idle animation loop.
 
 ## Controls
 

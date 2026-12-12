@@ -41,14 +41,15 @@ export function facadeGlassMaterial(): THREE.ShaderMaterial {
     vertexShader: `
       varying vec3 tint;
       varying vec2 pane;
+      varying vec3 reflection;
       void main() {
         vec4 world = modelMatrix * instanceMatrix * vec4(position, 1.);
         vec3 n = normalize(mat3(modelMatrix * instanceMatrix) * normal);
         vec3 eye = normalize(cameraPosition - world.xyz);
-        float angle = 1. - abs(dot(eye, n));
-        float sky = smoothstep(-0.15, 1.0, world.y / 230.);
-        tint = instanceColor * (0.09 + 0.5 * sky + 0.72 * angle)
-             * (0.58 + 0.42 * max(n.z, 0.));
+        float grazing = 1. - abs(dot(eye, n));
+        float sky = smoothstep(-.15, 1., world.y / 230.);
+        tint = instanceColor * (.1 + .5 * sky + .8 * grazing) * (.62 + .38 * max(n.z, 0.));
+        reflection = reflect(-eye, n);
         pane = uv;
         gl_Position = projectionMatrix * viewMatrix * world;
       }`,
@@ -56,10 +57,49 @@ export function facadeGlassMaterial(): THREE.ShaderMaterial {
       uniform float dusk;
       varying vec3 tint;
       varying vec2 pane;
+      varying vec3 reflection;
       void main() {
-        float shade = 1. - 0.65 * smoothstep(0.56, 1., pane.y);
-        float curtain = 1. + 0.19 * smoothstep(0.73, 0.82, pane.x);
-        gl_FragColor = vec4(tint * shade * curtain * mix(1., 0.19, dusk), 1.);
+        // A continuous reflected skyline across bays. As the eye moves,
+        // the horizon slips behind the stationary window reveals.
+        float bearing = dot(reflection.xz, vec2(1., 1.43));
+        float skyline = fract(floor(bearing * 46.) * .317) * .14;
+        float sky = smoothstep(-.19, -.17, reflection.y - skyline);
+        float haze = 1. - smoothstep(.0, .16, abs(reflection.y + .06));
+        vec3 light = mix(vec3(.26,.41,.46), vec3(.56,.24,.16), dusk);
+        vec3 glass = tint * mix(1., .19, dusk) * (.68 + .32 * sky);
+        glass += light * haze * (.12 + .24 * sky);
+        vec2 edge = min(pane, 1. - pane);
+        float reveal = .54 + .46 * smoothstep(0., .14, min(edge.x, edge.y));
+        float blind = smoothstep(.78, .82, pane.x) + 1. - smoothstep(.08,.13,pane.x);
+        glass += blind * vec3(.055,.05,.04) * (1. - .74 * dusk);
+        glass *= reveal * (1. - .57 * smoothstep(.58, 1., pane.y));
+        gl_FragColor = vec4(glass, 1.);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
+// The lights use the same instanced planes as the glass. A deep sill,
+// curtain folds and a recessed pool of light give the rooms some depth.
+export function windowLightMaterial() {
+  return new THREE.ShaderMaterial({
+    vertexShader: `
+      varying vec2 p;
+      varying vec3 light;
+      void main() {
+        p = uv;
+        light = instanceColor;
+        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.);
+      }`,
+    fragmentShader: `
+      varying vec2 p;
+      varying vec3 light;
+      void main() {
+        float edge = min(p.x, 1. - p.x);
+        float lamp = 1. - smoothstep(.05,.66, length((p - vec2(.46,.54)) * vec2(1.,1.18)));
+        float drape = mix(.55, 1., smoothstep(.0, .18, edge));
+        float sill = .41 + .59 * smoothstep(.08,.26,p.y);
+        gl_FragColor = vec4(light * (.36 + .83 * lamp) * drape * sill, 1.);
         #include <colorspace_fragment>
       }`,
   });

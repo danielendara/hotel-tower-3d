@@ -29,8 +29,6 @@ export function rectsOverlap(a: Rect, b: Rect, gap = 0): boolean {
   return a.l < b.r + gap && a.r > b.l - gap && a.t < b.b + gap && a.b > b.t - gap;
 }
 
-const STEPS = 6;
-
 export function placeLabels(
   requests: readonly LabelRequest[],
   safe: Rect,
@@ -53,22 +51,28 @@ export function placeLabels(
     for (const o of [...obstacles, ...placed]) {
       xs.add(clampX(o.l - gap - req.w));
       xs.add(clampX(o.r + gap));
-      for (let k = 0; k <= STEPS; k += 1) {
-        ys.add(clampY(o.t - gap - req.h - k * (req.h + gap)));
-        ys.add(clampY(o.b + gap + k * (req.h + gap)));
-      }
+      // A closest free rectangle either aligns with the anchor or touches
+      // the viewport or a blocker. Already placed labels are blockers too.
+      ys.add(clampY(o.t - gap - req.h));
+      ys.add(clampY(o.b + gap));
     }
 
     let best: { x: number; y: number; cost: number } | null = null;
+    const rect = { l: 0, t: 0, r: 0, b: 0 };
     for (const x of xs) {
+      const dx = x + req.w / 2 - req.ax;
+      if (best && dx * dx >= best.cost) continue;
+      rect.l = x;
+      rect.r = x + req.w;
       for (const y of ys) {
-        const rect: Rect = { l: x, t: y, r: x + req.w, b: y + req.h };
-        if (obstacles.some((o) => rectsOverlap(rect, o, gap))) continue;
-        if (placed.some((o) => rectsOverlap(rect, o, gap))) continue;
-        const dx = x + req.w / 2 - req.ax;
         const dy = y + req.h / 2 - req.ay;
         const cost = dx * dx + dy * dy;
-        if (!best || cost < best.cost) best = { x, y, cost };
+        if (best && cost >= best.cost) continue;
+        rect.t = y;
+        rect.b = y + req.h;
+        if (obstacles.some(o => rectsOverlap(rect, o, gap))) continue;
+        if (placed.some(o => rectsOverlap(rect, o, gap))) continue;
+        best = { x, y, cost };
       }
     }
     if (!best) continue;
