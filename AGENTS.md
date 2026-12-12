@@ -1,6 +1,6 @@
 # AGENTS.md
 
-hotel-tower-3d: an interactive 3D exploded-view maquette of a theoretical 50-floor hotel, built as a static site with vanilla Three.js, Vite and strict TypeScript (`strict` + `noUncheckedIndexedAccess` in `tsconfig.json`). There is no backend. Geometry and colour are procedural, and the HUD is plain DOM. Hosting is AWS Amplify static hosting: `amplify.jsonc` holds only `name` + `deploy` (`npm ci`, `npm run build`, output `dist`). Production deploys are manual and Daniel does them. Node is not pinned (no `engines`, no `.nvmrc`); CI uses Node 22 (`.github/workflows/ci.yml`). Use npm.
+hotel-tower-3d: an interactive 3D exploded-view maquette of a theoretical 50-floor hotel, built as a static site with vanilla Three.js, Vite and strict TypeScript (`strict` + `noUncheckedIndexedAccess` in `tsconfig.json`). There is no backend. Geometry and colour are procedural, and the HUD is plain DOM. Hosting is AWS Amplify static hosting: `amplify.jsonc` holds only `name` + `deploy` (`npm ci`, `npm run build`, output `dist`). There is no Amplify app or deploy yet (`README.md`: "Live URL: pending"); once one exists, production deploys are manual and Daniel does them. Node is not pinned (no `engines`, no `.nvmrc`); CI uses Node 22 (`.github/workflows/ci.yml`). Use npm.
 
 These instructions are for any coding agent (Claude Code, Codex, Cursor, Grok, etc.).
 
@@ -57,7 +57,29 @@ Size budgets run in `npm run verify` and CI. Draw-call, triangle, DPR and idle b
 
 ## Purpose and proof (required)
 
-Every agent-filed issue and every PR must start with a plain-English `## Purpose` block with **Why it matters**, **Value**, **Priority**, **Expected outcome** and **How we'll know it worked**. This repo has no `.github` issue or PR templates, so write the block by hand. Apply labels `priority:P1` | `priority:P2` | `priority:P3` and `value:high` | `value:medium` | `value:low`. A missing or vague Purpose block is a Gabriel HOLD (Gabriel is the validator bot that gates PRs). Dependabot and one-line chores are exempt.
+Every agent-filed issue must start with the issue `## Purpose` block (**Why it matters**, **Value**, **Priority** · **Size**, **Expected outcome**, **How we'll know it worked**). Every PR must start with the PR `## Purpose` block (**Why**, **Value** · **Priority**, **Outcome achieved**, **Proof**, **Risk and rollback**), per the purpose-and-proof standard. This repo has no `.github` issue or PR templates, so write the block by hand in plain English using the shapes below. Apply labels `priority:P1` | `priority:P2` | `priority:P3` and `value:high` | `value:medium` | `value:low`. A missing or vague Purpose block is a Gabriel HOLD (Gabriel is the validator bot that gates PRs). Dependabot and one-line chores are exempt.
+
+Issue `## Purpose` block:
+
+```markdown
+## Purpose
+**Why it matters:** <the problem, in plain English>
+**Value:** <High | Medium | Low>. <who benefits and how>
+**Priority:** <P1 | P2 | P3> · **Size:** <size, e.g. S>
+**Expected outcome:** <what will be true when this is done>
+**How we'll know it worked:** <the observable check>
+```
+
+PR `## Purpose` block:
+
+```markdown
+## Purpose
+**Why:** <the problem this PR solves>
+**Value:** <High | Medium | Low> · **Priority:** <P1 | P2 | P3>
+**Outcome achieved:** <past tense: what is now true>
+**Proof:** <verify / e2e tails, screenshots, mutation proof or why N/A>
+**Risk and rollback:** <what could break; how to revert>
+```
 
 - Keep PRs small and single-purpose. Fix root causes, no hacks.
 - Cite docs for framework and platform claims (Three.js, Vite, Playwright, Amplify).
