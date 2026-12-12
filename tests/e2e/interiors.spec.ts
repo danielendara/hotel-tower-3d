@@ -21,6 +21,10 @@ test('details load once on selection and stay within budget across the hotel', a
   await page.waitForFunction(() => (window.__tower?.getStats().calls ?? 0) > 12);
   for (const level of [1, 2, 3, 4, 5, 6, 12, 23, 25, 42, 47, 50]) {
     await slider.fill(String(level));
+    const features = page.locator('#floor-features');
+    await expect(features).toContainText('3 stairs · 4 guest lifts · 2 service lifts');
+    if (level === 1) await expect(features).toContainText('15 m garden pool');
+    if (level === 5) await expect(features).toContainText('Yoga studio · Pool on L1');
     const { calls, triangles } = await page.evaluate(() => window.__tower!.getStats());
     expect(calls).toBeLessThan(mobile ? 60 : 80);
     expect(triangles).toBeLessThan(mobile ? 120000 : 250000);
@@ -41,6 +45,8 @@ test('steakhouse shortcut opens the full dining floor and the listing survives f
   await expect(page.locator('.room-label:not([hidden])')).toHaveCount(4);
   await page.goto('/?nowebgl=1');
   await expect(page.locator('.floor-list')).toContainText('Ember XXV Steakhouse');
+  await expect(page.locator('.floor-list')).toContainText('Grand Lobby & Garden Pool');
+  await expect(page.locator('.floor-list')).toContainText('Spa, Yoga & Fitness');
 });
 
 test('one keyboard orbit draws a single frame with room labels in place', async ({ page }) => {

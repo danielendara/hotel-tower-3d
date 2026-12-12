@@ -63,7 +63,7 @@ function buildFloors(): FloorSpec[] {
     level: 1,
     archetype: 'lobby',
     band: 'podium',
-    label: 'Level 1 · Grand Lobby',
+    label: 'Level 1 · Grand Lobby & Garden Pool',
     heightM: LOBBY_HEIGHT_M,
     hero: 'grandLobby',
   });
@@ -91,7 +91,7 @@ function buildFloors(): FloorSpec[] {
     level: 5,
     archetype: 'amenity',
     band: 'amenity',
-    label: 'Level 5 · Pool, Spa & Fitness',
+    label: 'Level 5 · Spa, Yoga & Fitness',
     heightM: STOREY_M,
     hero: 'amenitiesDeck',
   });

@@ -306,7 +306,7 @@ function boot(): void {
           `${info.name} (${info.code}) · ${prettyBandName(current.band)} band · ${current.heightM.toFixed(1)} m storey · ` +
           `${info.rooms === 0 ? 'no guest keys' : `~${info.rooms} keys`} (theoretical)`;
         floorFeatures.textContent = '';
-        for (const f of info.features) {
+        for (const f of [...info.features, '3 stairs · 4 guest lifts · 2 service lifts']) {
           const li = document.createElement('li');
           li.textContent = f;
           floorFeatures.appendChild(li);

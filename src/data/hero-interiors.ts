@@ -63,26 +63,26 @@ function counter(x: number, z: number, width = 7): BoxPart[] {
 export const HERO_INTERIORS: readonly HeroInteriorSpec[] = Object.freeze([
   {
     id: 'grandLobby', level: 1, name: 'Grand Lobby',
-    blurb: 'Double-height arrival hall with reception, lounge and lobby bar.',
-    partitions: [box(-10, 4, 7, 0.32, 2.5, oak), box(10, 4, 7, 0.32, 2.5, oak)],
-    furniture: [...counter(-10, 6), ...counter(10, 6), ...counter(-10, -10, 3.8)],
-    labels: [label('reception', 'Reception', -10, 6), label('lounge', 'Lounge', 10, -10),
-      label('lobby-bar', 'Lobby Bar', 10, 6), label('concierge', 'Concierge', -10, -10)],
+    blurb: 'Double-height arrival hall with reception, lobby bar and a separate pool wing.',
+    partitions: [box(-10, 6, 7, 0.32, 2.5, oak), box(10, 6, 7, 0.32, 2.5, oak)],
+    furniture: [...counter(-10, 8.5), ...counter(10, 8.5), ...counter(-10, -10, 3.8)],
+    labels: [label('reception', 'Reception', -10, 8.5), label('pool', 'Garden Pool', -20.6, -4),
+      label('lobby-bar', 'Lobby Bar', 10, 8.5), label('concierge', 'Concierge', -10, -10)],
   },
   {
     id: 'ballroom', level: 3, name: 'Meeting & Ballroom',
-    blurb: 'Column-free ballroom with stage, plus partitioned meeting rooms.',
-    partitions: [box(6, -8, 0.25, 10, 1.8, oak), box(6, 8, 0.25, 10, 1.8, oak)],
+    blurb: 'Banquet hall with stage, plus partitioned meeting rooms.',
+    partitions: [box(6, -9.5, 0.25, 8, 1.8, oak), box(6, 9.5, 0.25, 8, 1.8, oak)],
     furniture: [box(10, -10, 6, 2, 0.82, oak), box(10, 10, 6, 2, 0.82, oak)],
-    labels: [label('ballroom', 'Ballroom', -12, 0), label('stage', 'Stage', -22, 0),
+    labels: [label('ballroom', 'Ballroom', -12, 9), label('stage', 'Stage', -22, 0),
       label('meeting-a', 'Meeting Room A', 10, -10), label('meeting-b', 'Meeting Room B', 10, 10)],
   },
   {
     id: 'amenitiesDeck', level: 5, name: 'Amenities Deck',
-    blurb: 'A 25 m lap pool, treatment suites and fitness studio.',
-    partitions: [box(6, -8.5, 0.22, 10, 1.6, oak), box(6, 8.5, 0.22, 10, 1.6, oak)],
+    blurb: 'Yoga, spa treatments and fitness. The garden pool is on level 1.',
+    partitions: [box(6, -9.5, 0.22, 8, 1.6, oak), box(6, 9.5, 0.22, 8, 1.6, oak)],
     furniture: [box(9, -9, 1.35, 3.6, 0.74, cream), box(13, -9, 1.35, 3.6, 0.74, cream)],
-    labels: [label('pool', 'Pool', -10, 0), label('spa', 'Spa', 11, -9), label('fitness', 'Fitness', 11, 9)],
+    labels: [label('studio', 'Yoga Studio', -10, -9), label('spa', 'Spa', 11, -9), label('fitness', 'Fitness', 11, 9)],
   },
   {
     id: 'standardRoom', level: 12, name: 'Standard Guest Room',
@@ -114,7 +114,7 @@ export const HERO_INTERIORS: readonly HeroInteriorSpec[] = Object.freeze([
     partitions: [box(0, -12, 12, 0.5, 2.1, oak)],
     furniture: [...counter(0, -9, 12), box(0, -11.6, 11, 0.8, 1, jade)],
     labels: [label('sky-bar', 'Sky Bar', 0, -9), label('fire-pit', 'Fire Pit', 8, 8),
-      label('lounge', 'Lounge', -8, 8), label('terrace', 'Terrace', 13, 0)],
+      label('lounge', 'Lounge', -8, 8), label('terrace', 'Terrace', 13, 9)],
   },
 ]);
 

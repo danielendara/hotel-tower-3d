@@ -1,6 +1,6 @@
 import { ARCHETYPE_INFO } from '../data/archetype-info';
 import type { FloorSpec } from '../data/tower-manifest';
-import { CORE_WIDTH, footprint, GUEST_BAYS } from './footprint';
+import { CORE_WIDTH, footprint, GUEST_BAYS, RISER, SERVICE, STAIRS, SWIM } from './footprint';
 
 type Shape = 'floor' | 'screen' | 'glass' | 'cushion' | 'box' | 'round' | 'leaf' | 'gold' | 'glow' | 'shadow' | 'water';
 // Horizontal coordinates and sizes first, then height above the finished floor.
@@ -154,11 +154,26 @@ export function furnishFloor(floor: FloorSpec, draw: DrawPart): void {
     if (!mechanical) draw('glass', 0, x, 0, d, 0, .8, sill, Math.PI / 2);
     trim(x, 0, .16, d, .066, mechanical ? sill : 1.06);
     const entry = hero === 'grandLobby' && side === 1;
-    const span = entry ? w / 2 - 4.2 : w - .4;
-    for (const cx of entry ? [-w / 4 - 1.9, w / 4 + 1.9] : [0]) {
+    const rear = hero === 'grandLobby' && side < 0;
+    // Leave separate rear portals for discharge and receiving in the cutaway.
+    const portals = rear ? [-5.8, 5.8, 20] : entry ? [0] : [];
+    const gap = entry ? 4 : 1.2;
+    let start = -w / 2 + .2;
+    for (const end of [...portals.map(px => px - gap), w / 2 - .2]) {
+      const span = end - start;
+      const cx = (start + end) / 2;
+      start = end + 2 * gap;
       box(ink, cx, z, span, .24, sill);
       if (!mechanical) draw('glass', 0, cx, z, span, 0, .8, sill);
       trim(cx, z, span, .16, .066, mechanical ? sill : 1.06);
+    }
+    if (rear) for (const px of portals) {
+      for (const hand of signs) {
+        box(ink, px + hand * 1.2, z, .14, .24, 2.5);
+        box(jade, px + hand * .58, z, 1.12, .14, 2.42);
+        trim(px + hand * .58, z + .12, .95, .1, .11, 1);
+      }
+      glow(px, z, 2.48, .24, .12, 2.47);
     }
     if (entry) {
       rug(0, z - 1.96, 7.72, 3.39, jade);
@@ -173,7 +188,7 @@ export function furnishFloor(floor: FloorSpec, draw: DrawPart): void {
     for (let i = 1; i < nz; i++) box(ink, x, (i / nz - 0.5) * d, .15, .12, 1.06);
     for (let i = 0; i <= nx; i++) {
       const px = (i / nx - 0.5) * (w - 0.5);
-      if (entry && Math.abs(px) < 4.1) continue;
+      if (portals.some(door => Math.abs(door - px) < gap + .1)) continue;
       box(walnut, px, z, 0.18, 0.23, 1.1);
       if (!mechanical && i % 2 === 0) {
         glow(px, z, 0.22, 0.22, 0.21, 1.1);
@@ -359,11 +374,10 @@ export function furnishFloor(floor: FloorSpec, draw: DrawPart): void {
     for (let i = -2; i <= 2; i++) supper(i * 6.7, 11, true);
     for (const side of signs) {
       for (const x of [3.35, 10.05]) readingLamp(side * x, 11.8);
-      rug(side * 13.9, 1.1, 6.4, 14.1, mahogany);
-      for (const z of [-3.4, 1.1, 5.6]) supper(side * 13.9, z);
-      for (const z of [-1.2, 3.4]) planter(side * 16.2, z);
-      rug(side * 7.1, 0, 4.7, 8.4, jade);
-      for (const z of [-2, 2]) supper(side * 7.1, z);
+      for (const z of [-4, 5.6]) {
+        rug(side * 15.2, z, 4.6, 4.5, mahogany);
+        supper(side * 15.2, z);
+      }
       planter(side * 7.8, 6, 1.4);
       planter(side * 16.6, 12, 1.25);
     }
@@ -372,7 +386,7 @@ export function furnishFloor(floor: FloorSpec, draw: DrawPart): void {
     for (const side of signs) {
       terminal(side * 5.45, -7, 1.26, Math.PI);
       // Fluted brass console and linen service at the edge of each section.
-      const x = side * 10.55;
+      const x = side * 16.65;
       box(walnut, x, 1.1, .86, 2.7, 1.02);
       trim(x, 1.1, .92, 2.78, .06, 1.02);
       for (let i = -1; i <= 1; i++) disc(linen, x, 1.1 + i * .78, .59, .59, .16, 1.08);
@@ -468,19 +482,116 @@ export function furnishFloor(floor: FloorSpec, draw: DrawPart): void {
     }
   }
 
+  // Cut the enclosures below eye level to expose the folded flights. Each
+  // symbol depicts one typical half-storey, including on double-height levels.
+  for (const { x, w, d, entry } of STAIRS) {
+    box(ink, x, 0, w, d, .1);
+    for (const side of signs) {
+      const edge = x + side * (w / 2 - .1);
+      if (x > 0 && side < 0) {
+        // Door directly from the service landing to the east stair.
+        box(stone, edge, -.9, .2, 4.6, 1.65);
+        box(jade, edge, 2.1, .2, 1.4, 1.65);
+        box(stone, edge, 3, .2, .4, 1.65);
+      } else box(stone, edge, 0, .2, d, 1.65);
+      trim(edge, 0, .21, d, .055, 1.65);
+    }
+    box(stone, x, -entry * 3.1, w - .4, .2, 1.65);
+    box(stone, x + .7, entry * 3.1, 2, .2, 1.65);
+    box(jade, x - 1, entry * 3.1, 1.4, .18, 1.65);
+    glow(x - 1, entry * 3.1, .94, .21, .09, 1.65);
+    box(sage, x, -entry * 2.25, 3.4, 1.5, 1.8);
+    box(sage, x - .84, entry * 2.25, 1.6, 1.5, .12);
+    for (let i = 0; i < 10; i++) {
+      const z = entry * (1.35 - i * .3);
+      box(linen, x - .84, z, 1.58, .3, (i + 1) * 1.8 / 11);
+      box(sage, x + .84, z, 1.58, .3, 1.8 - (i + 1) * 1.8 / 11);
+    }
+    trim(x, 0, .1, 3.1, 1.87);
+  }
+
+  // Split vertical utility chase between the two west stair enclosures.
+  box(ink, RISER.x, 0, RISER.w, RISER.d, 1.6);
+  for (const end of signs) {
+    box(bronze, RISER.x, end * 1.6, 1, 3, .06, 1.6);
+    for (let i = -3; i <= 3; i++) box(ink, RISER.x, end * 1.6 + i * .33, .74, .18, .04, 1.66);
+  }
+
+  // Twin back-of-house cars opening onto a shared landing beside the east stair.
+  const bank = SERVICE;
+  box(ink, bank.x, -1.65, bank.w, 3.1, 2.34);
+  rug(bank.x, 1.55, bank.w, 3.3, sage);
+  box(stone, 3.7, 1.6, .2, 3.4, 1.34);
+  for (const side of signs) {
+    box(stone, bank.x + side * 1.72, 3.3, 1.86, .2, 1.34);
+    box(jade, bank.x + side * .39, 3.3, .76, .16, 1.34);
+  }
+  box(stone, 9, 3.3, .2, .2, 1.34);
+  trim(bank.x, 3.3, bank.w, .21, .05, 1.34);
+  for (let i = 0; i < bank.cars; i++) {
+    const pitch = bank.w / bank.cars;
+    const x = bank.x - bank.w / 2 + (i + .5) * pitch;
+    box(jade, x, -1.65, pitch - .27, 2.78, .1, 2.34);
+    for (const side of signs) box(bronze, x + side * .48, -.04, .92, .12, 2.06);
+    glow(x, -.03, 1.62, .14, .08, 2.17);
+    for (let j = -2; j <= 2; j++) trim(x, -1.65 + j * .38, 1.35, .12, .045, 2.44);
+  }
+
+  function poolWing() {
+    const { x, z, w, d } = SWIM;
+    // A separate wet wing beyond the lobby columns, with changing and plant bays.
+    for (const [cz, depth] of [[-6, 26], [15, 8]] as const) {
+      box(jade, -15.95, cz, .22, depth, 2.45);
+      trim(-15.95, cz, .25, depth, .09, 2.45);
+    }
+    for (const end of signs) {
+      box(jade, -15.95, 9 + end, .18, 1.97, 2.32);
+      trim(-15.8, 9 + end * .25, .11, .11, .97, .78);
+    }
+    for (let i = -6; i <= 2; i++) trim(-15.81, i * 2, .09, .11, 2.45);
+    box(stone, x - .8, -13.25, 7.6, .24, 2.45);
+    box(jade, x + 3.8, -13.25, 1.6, .22, 2.45);
+    box(ink, x, -16.25, 8.7, 5.5, .2);
+    for (const dx of [-2.7, 0, 2.7]) {
+      disc(sage, x + dx, -16.25, 2, 2, 1.65, .2);
+      disc(bronze, x + dx, -16.25, 2.08, 2.08, .14, 1.85);
+    }
+    trim(x, -16.25, 6, .22, .2, 1.99);
+    box(jade, x, z, w + .55, d + .55, .05);
+    draw('water', 0, x, z, w, d, 0, .055);
+    // Deck lift and ladder at opposite ends.
+    disc(bronze, x + 2.94, 2, .39, .39, 1.24);
+    trim(x + 2.44, 2, 1.17, .14, .14, 1.24);
+    box(linen, x + 1.94, 2, .64, .76, .14, .58);
+    box(linen, x + 2.21, 2, .1, .76, .64, .69);
+    for (const dx of [-.48, .48]) {
+      for (const cz of [-11.11, -11.9]) trim(x + dx, cz, .08, .08, .86);
+      trim(x + dx, -11.5, .08, .88, .08, .86);
+    }
+    for (const dx of [-3.65, 3.65]) for (const cz of [-10, -5, 0, 5]) planter(x + dx, cz, .85);
+    for (const dx of [-3, 0, 3]) {
+      box(walnut, x + dx, 15.3, 2.9, 6, .12);
+      box(stone, x + dx - 1.45, 15.3, .16, 6, 1.88);
+      cushion(sage, x + dx, 17, 2.44, .9, .49, .12);
+      for (const hand of signs) box(jade, x + dx + hand * .64, 13, 1.22, .74, 1.89, .12);
+    }
+  }
+
   if (hero === 'steakhouse') return steakhouse();
   switch (archetype) {
     case 'standardGuest':
       guestRooms(GUEST_BAYS);
-      for (const side of signs) {
-        salon(side * 10.2, 0, accent);
-        planter(side * 16, 0, 1.3);
+      planter(-16, 0, 1.3);
+      // Linen storage beside the service bank, clear of the cross corridor.
+      box(walnut, 16.92, 0, .85, 5.6, 1.98);
+      for (let i = -2; i <= 2; i++) {
+        box(jade, 16.45, i * 1.08, .1, 1.01, 1.84, .07);
+        trim(16.34, i * 1.08 + .32, .1, .07, .53, .9);
       }
       break;
     case 'club':
       guestRooms(ARCHETYPE_INFO.club.rooms / 2);
       for (const side of signs) {
-        salon(side * 9, 0, wine);
         for (const z of [-10, -5, 5, 10]) table(side * 15.55, z, 1.65, 4);
         for (let i = -3; i <= 3; i++) {
           box(walnut, side * 17.24, i * 1.09, 0.73, 1.02, 1.88);
@@ -493,7 +604,6 @@ export function furnishFloor(floor: FloorSpec, draw: DrawPart): void {
           }
           trim(side * 17.24, i * 1.09, 0.81, 1.06, 0.1, 1.88);
         }
-        planter(side * 14.9, 0);
       }
       break;
     case 'suite': {
@@ -529,13 +639,13 @@ export function furnishFloor(floor: FloorSpec, draw: DrawPart): void {
             box(sage, x - 2.84, side * 6.95, 1.96, 0.94, 0.05, 0.59);
           }
         }
-        salon(side * 9.6, 0, wine);
         for (const z of [-11, -4, 4, 11]) planter(side * 15.04, z, 0.82);
       }
       break;
     }
     case 'lobby':
       if (hero) {
+        poolWing();
         // Reflecting pool and stepped illuminated glass sculpture on the arrival axis.
         disc(ink, 0, -11.3, 6.2, 6.2, .35, .16);
         disc(gold, 0, -11.3, 5.99, 5.99, .06, .51);
@@ -547,14 +657,14 @@ export function furnishFloor(floor: FloorSpec, draw: DrawPart): void {
           glow(i * .39, z + .28, .15, .04, h - .1, .68);
           trim(i * .39, z, .38, .59, .1, h + .58);
         }
-        for (const x of [-12, -10, -8]) terminal(x, 6, 1.26);
-        bottleWall(10, 4.62, 11);
+        for (const x of [-12, -10, -8]) terminal(x, 8.5, 1.26);
+        bottleWall(10, 6.62, 11);
         terminal(-10, -10, 1.26);
       }
       for (const side of signs) {
         medallion(0, side * 11.3, 9);
         kiosk(side * 5.3, hero ? 13.9 : -4.7, -side * .35);
-        if (hero) contact(side * 10, 6, 7.3, 1.4);
+        if (hero) contact(side * 10, 8.5, 7.3, 1.4);
         if (hero && side < 0) {
           rug(-10, -10, 6.8, 6.4, wine);
           sofa(-10, -12, -1, stone);
@@ -562,7 +672,15 @@ export function furnishFloor(floor: FloorSpec, draw: DrawPart): void {
           for (const x of [-11, -9]) disc(jade, x, -8.6, 0.86, 0.86, 0.61);
         } else salon(side * 10, -10, side > 0 ? jade : wine);
         for (const z of [-12, 0, 12]) {
-          if (hero) salon(side * 20, z, jade);
+          if (hero && side < 0) continue;
+          if (hero && z === -12) {
+            // Receiving counter and storage on the service side of the arrival hall.
+            box(stone, 20, -7, 8, .24, 2.4);
+            for (const x of [17.3, 23.6]) {
+              box(walnut, x, -16, 2.2, 1.5, 2.42);
+              box(jade, x, -11, 2.8, 1.2, .94);
+            }
+          } else if (hero) salon(side * 20, z, jade);
           else {
             rug(side * 20, z, 7, 7, wine);
             table(side * 20, z, 3, 6);
@@ -583,11 +701,11 @@ export function furnishFloor(floor: FloorSpec, draw: DrawPart): void {
         }
         if (hero) {
           for (let i = -5; i <= 5; i++) {
-            trim(side * 10 + i * 0.6, 6.6, 0.16, 0.1, 1.03);
-            glow(side * 10 + i * 0.6, 4.21, 0.13, 0.13, 1.8 - Math.abs(i) * 0.17, 0.58);
+            trim(side * 10 + i * 0.6, 9.1, 0.16, 0.1, 1.03);
+            glow(side * 10 + i * 0.6, 6.21, 0.13, 0.13, 1.8 - Math.abs(i) * 0.17, 0.58);
           }
-          for (let i = -2; i <= 2; i++) disc(wine, 10 + i * 1.31, 7.48, 0.78, 0.78, 0.81);
-          for (const z of [11, 15]) table(side * 10, z, 1.7, 4);
+          for (let i = -2; i <= 2; i++) disc(wine, 10 + i * 1.31, 9.98, 0.78, 0.78, 0.81);
+          table(side * 10, 14.5, 1.7, 4);
         } else salon(side * 10, 10, wine);
         for (const z of [-17, 17]) planter(side * 23.5, z, 1.5);
         for (const z of [-8, 8]) planter(side * 5.5, z, 1.25);
@@ -595,7 +713,8 @@ export function furnishFloor(floor: FloorSpec, draw: DrawPart): void {
       break;
     case 'meeting':
       if (hero) {
-        rug(-12.5, 0, 15.4, 33, wine);
+        rug(-16.6, 0, 6.8, 13, wine);
+        for (const end of signs) rug(-12.5, end * 11.15, 15.4, 12.8, wine);
         box(walnut, -22.35, 0, 4.3, 15, 0.72);
         box(jade, -24.43, 0, 0.28, 15, 2.97);
         for (let i = -7; i <= 7; i++) trim(-24.22, i, 0.15, 0.16, 2.94);
@@ -609,47 +728,50 @@ export function furnishFloor(floor: FloorSpec, draw: DrawPart): void {
         }
         box(walnut, -21.7, 2.1, .76, 1.16, 1.09, .72);
         trim(-21.7, 2.1, .93, 1.32, .08, 1.81);
-        for (const x of [-16, -9]) for (const z of [-12, -6, 0, 6, 12]) table(x, z, 2.92, 6);
+        for (const x of [-16, -9]) for (const z of [-14, -8, 8, 14]) table(x, z, 2.92, 6);
         for (const side of signs) {
           boardroom(10, side * 10, true);
           boardroom(20, side * 10);
           box(stone, 15, side * 10, 0.24, 17, 1.72);
         }
-        salon(11, 0, jade);
         salon(20, 0, wine);
       } else {
         for (const side of signs) {
           for (const z of [-8, 8]) kiosk(side * 4.99, z, -side * Math.PI / 2);
           for (const z of [-12, 0, 12]) {
             boardroom(side * 18, z);
-            boardroom(side * 8.8, z);
+            if (z !== 0) boardroom(side * 8.8, z);
           }
-          for (const z of [-6, 6]) box(stone, side * 15, z, 19, 0.25, 1.95);
+          for (const z of [-6, 6]) {
+            for (const x of [7.5, 14.5, 21.5]) box(stone, side * x, z, 5, .25, 1.95);
+          }
           for (const z of [-13, 0, 13]) box(walnut, side * 13.5, z, 0.2, 8, 1.95);
         }
       }
       for (const side of signs) medallion(0, side * 12, 6.5);
       break;
     case 'amenity':
-      box(ink, -10, 0, 8.4, 25.8, 0.18);
-      draw('water', 0, -10, 0, 7.6, 25, 0.02, 0.18);
-      // Brass handrails and ladder steps at both ends of the pool.
-      for (const end of signs) {
-        for (const x of [-10.6, -9.4]) {
-          for (const z of [12.2, 12.89]) trim(x, end * z, .09, .09, .93, .18);
-          trim(x, end * 12.54, .09, .79, .09, 1.11);
+      // Dry wellness level. A quiet practice studio and recovery lounge
+      // replace the suspended basin and hot tubs above meeting rooms.
+      rug(-10.5, -9.7, 12.4, 8.5, sage);
+      for (const x of [-15, -12, -9, -6]) {
+        for (const z of [-11.6, -7.8]) {
+          box(jade, x, z, 1.34, 2.8, .055, .09);
+          cushion(linen, x, z - .99, 1.1, .47, .22, .145);
+          box(bronze, x + .97, z, .36, .55, .31, .09);
         }
-        trim(-10, end * 12.2, 1.22, .25, .08, .25);
-        // Robe and towel stations beside the whirlpools.
-        box(walnut, 4.41, end * 9, 1.18, 3.2, .93);
-        trim(4.41, end * 9, 1.23, 3.25, .06, .93);
-        for (let i = -2; i <= 2; i++) cushion(linen, 4.41, end * 9 + .58 * i, .93, .51, .24, .99);
+        contact(x, 10, 1.55, 3.85);
+        box(walnut, x, 10, 1.55, 3.85, .32);
+        cushion(linen, x, 10, 1.5, 3.8, .19, .32);
+        cushion(jade, x, 11.3, 1.44, .95, .24, .51);
+        readingLamp(x + .95, 11.4);
       }
-      for (let i = -4; i <= 4; i++) {
-        contact(-16, i * 2.72, 2.26, 1.07);
-        box(walnut, -16, i * 2.72, 2.26, 1.07, 0.34);
-        cushion(linen, -16, i * 2.72, 2.16, 1, 0.16, 0.34);
-        box(jade, -16.75, i * 2.72, 0.5, 1, 0.11, 0.5);
+      for (const side of signs) {
+        medallion(0, side * 9.7, 6.4);
+        for (const x of [-15, -6, 5, 16]) planter(x, side * 13.65);
+        box(walnut, 4.41, side * 9, 1.18, 3.2, .93);
+        trim(4.41, side * 9, 1.23, 3.25, .06, .93);
+        for (let i = -2; i <= 2; i++) cushion(linen, 4.41, side * 9 + .58 * i, .93, .51, .24, .99);
       }
       rug(11, -9, 9, 8, sage);
       for (const x of [9, 13]) {
@@ -674,16 +796,10 @@ export function furnishFloor(floor: FloorSpec, draw: DrawPart): void {
           for (const end of signs) box(ink, x + i * .61, 12.55 + end * .31, .41, .23, .4, .61);
         }
       }
-      salon(11, 0, jade);
-      for (const side of signs) {
-        disc(ink, 0, side * 9, 6.6, 6.6, 0.64);
-        draw('water', 0, 0, side * 9, 5.8, 5.8, 0.02, 0.64);
-        for (const x of [-15, 5, 16]) planter(x, side * 13.3);
-      }
       break;
     case 'mechanical':
       for (const side of signs) {
-        for (const z of [-9, 0, 9]) {
+        for (const z of [-9, 9]) {
           const x = side * 11;
           contact(x, z, 9, 6.5);
           box(ink, x, z, 9, 6.5, 0.24);
@@ -724,16 +840,6 @@ export function furnishFloor(floor: FloorSpec, draw: DrawPart): void {
       for (const side of signs) {
         salon(side * 8, 8, jade, side < 0);
         table(side * 10.7, -8.5, 2.2, 5);
-        table(side * 9, 0, 2.1, 4);
-        // Cantilevered louvres shade the outer edge of each seating group.
-        for (const z of [-2.15, 2.15]) {
-          box(ink, side * 12.42, z, .21, .21, 2.82);
-          trim(side * 10.84, z, 3.37, .18, .14, 2.77);
-          glow(side * 11.14, z, 2.22, .11, .065, 2.7);
-        }
-        for (let fin = 0; fin < 6; fin++) {
-          box(walnut, side * (9.42 + fin * .56), 0, .25, 4.54, .12, 2.91);
-        }
         // Brass viewing scopes with fork mounts and a hooded lens.
         const x = side * 4.35;
         disc(ink, x, 12.6, .92, .92, .2);
@@ -741,8 +847,8 @@ export function furnishFloor(floor: FloorSpec, draw: DrawPart): void {
         box(ink, x, 12.6, .58, 1.16, .48, 1.46);
         trim(x, 13.17, .64, .14, .54, 1.43);
         for (const eye of signs) box(ink, x + eye * .15, 11.9, .17, .3, .2, 1.61);
-        for (const z of [-11, -6, -1, 4, 9]) planter(side * 14, z, 1.42);
-        for (const z of [-3.5, 6.5]) readingLamp(side * 14, z);
+        for (const z of [-11, -6, 9]) planter(side * 14, z, 1.42);
+        for (const z of [-4.5, 6.5]) readingLamp(side * 14, z);
       }
       disc(ink, 8, 8, 2.6, 2.6, 0.91);
       disc(bronze, 8, 8, 2.21, 2.21, 0.13, 0.91);
