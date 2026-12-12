@@ -158,6 +158,7 @@ function boot(): void {
   let slideTo = displayedSlide;
   let tweenStart = 0;
   let tweenActive = false;
+  let tweenTimer = 0; // wall-clock deadline: completion/teardown must not wait on frame cadence
   let tweenRaf = 0;
   // Camera framing tween (target + orbit distance), eased with the explode tween.
   const camFromTarget = new THREE.Vector3();
@@ -333,6 +334,7 @@ function boot(): void {
   }
 
   function startTween(): void {
+    clearTimeout(tweenTimer);
     tweenFrom = displayedExplode;
     tweenTo = state.explodeT;
     slideFrom = displayedSlide;
@@ -343,6 +345,7 @@ function boot(): void {
       carLevel = carTo;
       tweenActive = false;
       cancelAnimationFrame(tweenRaf);
+      clearTimeout(tweenTimer);
       snapCamera();
       return;
     }
@@ -351,6 +354,9 @@ function boot(): void {
       tweenActive = true;
       tweenRaf = requestAnimationFrame(tweenFrame);
     }
+    tweenTimer = window.setTimeout(() => {
+      if (tweenActive) tweenFrame(tweenStart + TRANSITION_MS);
+    }, TRANSITION_MS);
   }
 
   function tweenFrame(now: number): void {
@@ -569,6 +575,7 @@ function boot(): void {
       carLevel = carTo;
       tweenActive = false;
       cancelAnimationFrame(tweenRaf);
+      clearTimeout(tweenTimer);
       snapCamera();
     } else {
       camFromTarget.copy(controls.target);
@@ -1104,6 +1111,7 @@ function boot(): void {
   // ---- Phase 4: WebGL context-loss recovery (pause -> rebuild, or static fallback) ----
   function cancelFrames(): void {
     cancelAnimationFrame(tweenRaf);
+    clearTimeout(tweenTimer);
     cancelAnimationFrame(animationFrame);
     animationFrame = 0;
     tweenActive = false;
