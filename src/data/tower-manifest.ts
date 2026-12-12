@@ -24,6 +24,7 @@ export type HeroSpaceId =
   | 'ballroom'
   | 'amenitiesDeck'
   | 'standardRoom'
+  | 'steakhouse'
   | 'signatureSuite'
   | 'rooftopLounge';
 
@@ -114,7 +115,16 @@ function buildFloors(): FloorSpec[] {
     });
   }
 
-  for (let level = 25; level <= 38; level += 1) {
+  floors.push({
+    level: 25,
+    archetype: 'amenity',
+    band: 'guestHigh',
+    label: 'Level 25 · Ember XXV Steakhouse',
+    heightM: STOREY_M * 1.5,
+    hero: 'steakhouse',
+  });
+
+  for (let level = 26; level <= 38; level += 1) {
     floors.push({
       level,
       archetype: 'standardGuest',

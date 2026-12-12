@@ -17,7 +17,7 @@ describe('hotel geometry', () => {
       cores.getMatrixAt(floor.level - 1, matrix);
       const scale = new THREE.Vector3().setFromMatrixScale(matrix);
       expect([scale.x, scale.z]).toEqual([w, d]);
-      shell.setFloor(floor.level, 0, !!floor.hero);
+      shell.setFloor(floor.level, 0);
       shell.setSlide(1);
       const box = new THREE.Box3().setFromObject(shell.group);
       expect(box.min.x).toBeGreaterThan(bounds.box.max.x);

@@ -72,7 +72,14 @@ export interface HeroLabelAnchor {
   world: THREE.Vector3;
 }
 
+/** Compensate for the cool dusk sky inside the lit hotel without adding a light per room. */
+export function setInteriorLight(material: THREE.MeshStandardMaterial, dusk: boolean) {
+  if (dusk) material.color.setRGB(1.75, 2.72, 3.24);
+  else material.color.setRGB(1, 1, 1);
+}
+
 export interface HeroInterior {
+  setDusk: (dusk: boolean) => void;
   group: THREE.Group;
   /** Build (or keep) the interior for `level`; hides and returns false for non-hero floors. */
   show: (level: number) => boolean;
@@ -146,6 +153,7 @@ export function createHeroInterior(): HeroInterior {
 
   return {
     group,
+    setDusk(dusk) { setInteriorLight(material, dusk); },
     show,
     hide,
     dispose,

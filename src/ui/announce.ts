@@ -1,5 +1,5 @@
 // announce.ts — Phase 4 text for the single aria-live status region (pure).
-import { ARCHETYPE_INFO } from '../data/archetype-info';
+import { floorInfoFor } from '../data/archetype-info';
 import { TOWER_FLOORS } from '../data/tower-manifest';
 import type { ViewState } from '../mode-state';
 import type { Lighting } from '../scene-state';
@@ -7,7 +7,7 @@ import type { Lighting } from '../scene-state';
 export function floorAnnouncement(level: number): string {
   const spec = TOWER_FLOORS[level - 1];
   if (!spec) return `Level ${level} selected.`;
-  const info = ARCHETYPE_INFO[spec.archetype];
+  const info = floorInfoFor(spec);
   const keys = info.rooms === 0 ? 'no guest keys' : `about ${info.rooms} keys`;
   return `Level ${level} selected: ${info.name} (${info.code}), ${keys}, theoretical.`;
 }

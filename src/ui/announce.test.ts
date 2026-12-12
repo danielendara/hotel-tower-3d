@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { INITIAL_STATE, type ViewState } from '../mode-state';
 import { floorAnnouncement, lightingAnnouncement, viewAnnouncement } from './announce';
 import { TOWER_FLOORS } from '../data/tower-manifest';
-import { ARCHETYPE_INFO } from '../data/archetype-info';
+import { floorInfoFor } from '../data/archetype-info';
 
 const exploded: ViewState = { mode: 'exploded', explodeT: 1, selectedFloor: null };
 const floor = (n: number): ViewState => ({ mode: 'floorIsolate', explodeT: 1, selectedFloor: n });
@@ -15,7 +15,7 @@ describe('announcements', () => {
   });
 
   it('announces every floor with a non-empty archetype name', () => {
-    for (const f of TOWER_FLOORS) expect(floorAnnouncement(f.level)).toContain(ARCHETYPE_INFO[f.archetype].name);
+    for (const f of TOWER_FLOORS) expect(floorAnnouncement(f.level)).toContain(floorInfoFor(f).name);
   });
 
   it('announces mode changes', () => {

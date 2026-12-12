@@ -8,6 +8,7 @@ const STOPS = [
   { level: 3, name: 'Meeting & Ballroom' },
   { level: 5, name: 'Amenities Deck' },
   { level: 12, name: 'Standard Guest Room' },
+  { level: 25, name: 'Ember XXV Steakhouse' },
   { level: 47, name: 'Signature Suite' },
   { level: 50, name: 'Rooftop Lounge' },
 ] as const;
@@ -135,7 +136,7 @@ test('non-hero floors build no interior and show no room labels; leaving dispose
   expect(await page.locator('.room-label:not([hidden])').count()).toBe(0);
 });
 
-test('guided tour visits all 6 stops with hash sync, then exits cleanly', async ({ page }) => {
+test('guided tour visits all 7 stops with hash sync, then exits cleanly', async ({ page }) => {
   test.setTimeout(120_000);
   await open(page);
   await openDrawer(page);
@@ -149,7 +150,7 @@ test('guided tour visits all 6 stops with hash sync, then exits cleanly', async 
     expect(s.mode).toBe('floorIsolate');
     expect(s.selectedFloor).toBe(STOPS[i]!.level);
     expect(await page.evaluate(() => window.location.hash)).toBe(`#mode=floor&floor=${STOPS[i]!.level}&tour=${i + 1}`);
-    await expect(page.locator('#tour-status')).toContainText(`Stop ${i + 1} of 6: ${STOPS[i]!.name}`);
+    await expect(page.locator('#tour-status')).toContainText(`Stop ${i + 1} of 7: ${STOPS[i]!.name}`);
     expect((await env(page)).heroLevel).toBe(STOPS[i]!.level);
   }
   await expect(page.getByRole('button', { name: 'Next tour stop' })).toBeDisabled();
@@ -166,7 +167,7 @@ test('tour hash restores a stop; malformed hashes are safe', async ({ page }) =>
   await open(page, '#tour=4');
   await settled(page);
   expect((await st(page)).selectedFloor).toBe(12);
-  expect((await env(page)).tour).toEqual({ active: true, index: 3, stops: 6 });
+  expect((await env(page)).tour).toEqual({ active: true, index: 3, stops: 7 });
   for (const bad of ['#tour=abc&light=night', '#tour=99', '#%%%&&==', '#mode=floor&floor=x&tour=-3']) {
     await page.evaluate((h) => {
       window.location.hash = h;
@@ -267,7 +268,7 @@ test('budgets hold with a hero interior shown (closed, exploded, dusk)', async (
   const mobile = isMobile(info);
   const maxCalls = mobile ? 60 : 80;
   const maxTris = mobile ? 120_000 : 250_000;
-  for (const hash of ['#mode=floor&floor=1&tour=1', '#mode=floor&floor=47&light=dusk', '#mode=floor&floor=50&tour=6&light=dusk']) {
+  for (const hash of ['#mode=floor&floor=1&tour=1', '#mode=floor&floor=47&light=dusk', '#mode=floor&floor=50&tour=7&light=dusk']) {
     await open(page, hash);
     await settled(page);
     await page.evaluate(() => window.__tower!.readCenterPixels());
@@ -321,8 +322,8 @@ test.describe('reduced motion', () => {
     d = await page.evaluate(() => window.__tower!.getDisplayed());
     expect(d.slide).toBe(1);
     const e = await env(page);
-    expect(e.elevatorLevel).toBe(47); // snapped, not mid-ride
-    expect(e.heroLevel).toBe(47);
+    expect(e.elevatorLevel).toBe(25); // snapped, not mid-ride
+    expect(e.heroLevel).toBe(25);
     await page.getByRole('button', { name: 'Switch to dusk lighting' }).click();
     await page.waitForTimeout(150);
     expect((await env(page)).windowLightsVisible).toBe(true);

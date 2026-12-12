@@ -1,3 +1,4 @@
+import { floorInfoFor } from './archetype-info';
 import { describe, expect, it } from 'vitest';
 import {
   ALL_ARCHETYPES,
@@ -52,9 +53,18 @@ describe('tower-manifest', () => {
     expect(TOWER_FLOORS[0]?.heightM).toBeGreaterThan(TOWER_FLOORS[1]?.heightM ?? 0);
   });
 
-  it('marks hero spaces on levels 1, 3, 5, 12, 47, 50', () => {
+  it('dedicates the midpoint to dining and preserves the rooftop lounge', () => {
+    expect(TOWER_FLOORS[24]).toMatchObject({ hero: 'steakhouse', archetype: 'amenity' });
+    expect(TOWER_FLOORS.slice(0, 24).reduce((sum, f) => sum + f.heightM, 0)).toBeCloseTo(90);
+    expect(TOWER_FLOORS.filter(f => f.archetype === 'standardGuest')).toHaveLength(31);
+    expect(floorInfoFor(TOWER_FLOORS[24]!)).toMatchObject({ name: 'Ember XXV Steakhouse', rooms: 0 });
+    expect(TOWER_FLOORS.reduce((total, floor) => total + floorInfoFor(floor).rooms, 0)).toBe(586);
+    expect(TOWER_FLOORS[49]?.hero).toBe('rooftopLounge');
+  });
+
+  it('marks hero spaces on levels 1, 3, 5, 12, 25, 47, 50', () => {
     const heroLevels = TOWER_FLOORS.filter((f) => f.hero !== undefined).map((f) => f.level);
-    expect(heroLevels.sort((a, b) => a - b)).toEqual([1, 3, 5, 12, 47, 50]);
+    expect(heroLevels.sort((a, b) => a - b)).toEqual([1, 3, 5, 12, 25, 47, 50]);
   });
 
   it('keeps mechanical floors on 6 and 39', () => {

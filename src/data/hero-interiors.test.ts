@@ -14,24 +14,25 @@ import { TOWER_FLOORS } from './tower-manifest';
 import { createHeroInterior, mergeBoxes } from '../scene/heroInterior';
 
 describe('hero interior registry', () => {
-  it('has the six tour stops in order, each mapped to its manifest hero floor', () => {
-    expect(HERO_STOP_COUNT).toBe(6);
+  it('has the seven tour stops in order, each mapped to its manifest hero floor', () => {
+    expect(HERO_STOP_COUNT).toBe(7);
     expect(HERO_INTERIORS.map((h) => h.id)).toEqual([
       'grandLobby',
       'ballroom',
       'amenitiesDeck',
       'standardRoom',
+      'steakhouse',
       'signatureSuite',
       'rooftopLounge',
     ]);
     for (const h of HERO_INTERIORS) expect(TOWER_FLOORS[h.level - 1]?.hero).toBe(h.id);
-    expect(HERO_INTERIORS.map((h) => h.level)).toEqual([1, 3, 5, 12, 47, 50]);
+    expect(HERO_INTERIORS.map((h) => h.level)).toEqual([1, 3, 5, 12, 25, 47, 50]);
   });
 
   it('looks up by level and returns null for non-hero floors', () => {
     expect(heroInteriorForLevel(47)?.name).toBe('Signature Suite');
     expect(heroInteriorForLevel(23)).toBeNull();
-    expect(heroStopIndexForLevel(50)).toBe(5);
+    expect(heroStopIndexForLevel(50)).toBe(6);
     expect(heroStopIndexForLevel(2)).toBe(-1);
   });
 

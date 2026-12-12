@@ -36,14 +36,19 @@ describe('scene hash codec', () => {
     expect(roundTrip(exploded)).toEqual(exploded);
   });
 
+  it('keeps previously shared suite and rooftop links on their original floors', () => {
+    expect(parseSceneHash('#mode=floor&floor=47&tour=5').tourStop).toBe(5);
+    expect(parseSceneHash('#mode=floor&floor=50&tour=6').tourStop).toBe(6);
+  });
+
   it('a bare tour=N restores the matching hero floor', () => {
-    const s = parseSceneHash('#tour=6');
-    expect(s.tourStop).toBe(5);
+    const s = parseSceneHash('#tour=7');
+    expect(s.tourStop).toBe(6);
     expect(s.view).toEqual({ mode: 'floorIsolate', explodeT: 1, selectedFloor: 50 });
   });
 
   it('malformed tour values never throw and leave the tour off', () => {
-    for (const bad of ['tour=abc', 'tour=0', 'tour=7', 'tour=-1', 'tour=2.5', 'tour=', 'tour=%00', 'tour=1e1', 'tour=NaN']) {
+    for (const bad of ['tour=abc', 'tour=0', 'tour=8', 'tour=-1', 'tour=2.5', 'tour=', 'tour=%00', 'tour=1e1', 'tour=NaN']) {
       const s = parseSceneHash(`#mode=exploded&${bad}`);
       expect(s.tourStop).toBeNull();
       expect(s.view.mode).toBe('exploded');

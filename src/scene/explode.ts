@@ -53,7 +53,7 @@ export function prettyBandName(id: string): string {
   return id === 'guestLow'
     ? 'Guest Low'
     : id === 'guestHigh'
-      ? 'Guest High'
+      ? 'Dining & Guest High'
       : id.charAt(0).toUpperCase() + id.slice(1);
 }
 

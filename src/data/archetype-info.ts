@@ -1,6 +1,6 @@
 // archetype-info.ts — Phase 2 presentation data keyed by locked archetype.
 // Rooms are theoretical key counts; features feed the floor info panel.
-import type { ArchetypeId } from './tower-manifest';
+import type { ArchetypeId, FloorSpec } from './tower-manifest';
 
 export interface ArchetypeInfo {
   id: ArchetypeId;
@@ -78,3 +78,16 @@ export const ARCHETYPE_INFO: Record<ArchetypeId, ArchetypeInfo> = {
     features: ['Skyline bar', 'Event terrace', 'Crown parapet'],
   },
 };
+
+const STEAKHOUSE: ArchetypeInfo = {
+  id: 'amenity',
+  code: 'ST',
+  name: 'Ember XXV Steakhouse',
+  description: 'An open hearth and panoramic tables 90 m above the street.',
+  rooms: 0,
+  features: ['Hotel guests and city diners welcome', 'Oak-fired ribeye at the chef’s counter', 'Skyline booths · Private dining for eight'],
+};
+
+export function floorInfoFor(floor: FloorSpec): ArchetypeInfo {
+  return floor.hero === 'steakhouse' ? STEAKHOUSE : ARCHETYPE_INFO[floor.archetype];
+}

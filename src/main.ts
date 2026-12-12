@@ -6,7 +6,7 @@ import { boxCorners, boxFullyInNdc, ndcExtentsForBox } from './scene/boundsInVie
 import { createRenderer } from './scene/createRenderer';
 import { enterStaticFallback } from './ui/fallback';
 import { attachKeyboardNav } from './ui/keyboard';
-import { ARCHETYPE_INFO } from './data/archetype-info';
+import { floorInfoFor } from './data/archetype-info';
 import { ALL_BANDS, TOWER_FLOORS } from './data/tower-manifest';
 import { INITIAL_STATE, viewReducer, type ViewAction, type ViewState } from './mode-state';
 import { parseSceneHash, serializeSceneHash, toggleLighting, type Lighting } from './scene-state';
@@ -41,6 +41,7 @@ import {
 } from './ui/announce';
 import { isSheetLayout, sheetBodyHeight, sheetTargetRect, type SheetMetrics } from './ui/sheet';
 import { bandGroups, bandOffsetY, createExplodeRig, prettyBandName, type ExplodeRig } from './scene/explode';
+import { footprint } from './scene/footprint';
 import { createCutawayShell, SLIDE_X, type CutawayShell } from './scene/cutaway';
 import { archetypeTint } from './scene/materials';
 
@@ -48,8 +49,8 @@ export type ViewMode = 'overview';
 
 const TRANSITION_MS = 750;
 const LABEL_ANCHOR_X = 28;
-/** Minimum camera elevation (sin of ~35°) when a floor is isolated. */
-const ISOLATE_MIN_ELEVATION = 0.57;
+/** Minimum camera elevation (sin of ~45°) when a floor is isolated. */
+const ISOLATE_MIN_ELEVATION = 0.71;
 
 export function detectWebGL2(): boolean {
   try {
@@ -81,7 +82,7 @@ function req<T extends HTMLElement>(id: string): T | null {
 
 function bandCode(firstLevel: number): string {
   const spec = TOWER_FLOORS[firstLevel - 1];
-  return spec ? ARCHETYPE_INFO[spec.archetype].code : '';
+  return spec ? floorInfoFor(spec).code : '';
 }
 
 function codeBadge(code: string): HTMLElement {
@@ -127,7 +128,10 @@ function boot(): void {
 
   // ---- Phase 2: explode rig + cutaway shell (additive; tower untouched) ----
   const explodeRig: ExplodeRig | null = createExplodeRig(tower, heightM);
-  const shell: CutawayShell = createCutawayShell();
+  const shell: CutawayShell = createCutawayShell(() => {
+    // An active slide already has a frame queued for the new detail.
+    if (!tweenActive) paint();
+  });
   ctx.scene.add(shell.group);
 
   // ---- Phase 3: hero interiors, elevator car, dusk lighting, hero tour ----
@@ -289,9 +293,9 @@ function boot(): void {
     if (floorInfo && floorTitle && floorMeta && floorFeatures) {
       const current = state.mode === 'floorIsolate' && spec ? spec : null;
       if (current) {
-        const info = ARCHETYPE_INFO[current.archetype];
+        const info = floorInfoFor(current);
         floorTitle.textContent = current.label;
-        floorMeta.textContent =
+        floorMeta.textContent = current.hero === 'steakhouse' ? info.description :
           `${info.name} (${info.code}) · ${prettyBandName(current.band)} band · ${current.heightM.toFixed(1)} m storey · ` +
           `${info.rooms === 0 ? 'no guest keys' : `~${info.rooms} keys`} (theoretical)`;
         floorFeatures.textContent = '';
@@ -351,7 +355,7 @@ function boot(): void {
 
   function tweenFrame(now: number): void {
     if (!tweenActive) return;
-    const raw = Math.min(1, (now - tweenStart) / TRANSITION_MS);
+    const raw = THREE.MathUtils.clamp((now - tweenStart) / TRANSITION_MS, 0, 1);
     const eased = easeInOutCubic(raw);
     displayedExplode = tweenFrom + (tweenTo - tweenFrom) * eased;
     displayedSlide = slideFrom + (slideTo - slideFrom) * eased;
@@ -412,13 +416,16 @@ function boot(): void {
     const { w, h } = sizeFromContainer();
     const aspect = w / h;
     let box: THREE.Box3;
+    let floorHalfDiagonal = 0;
     if (s.mode === 'floorIsolate' && s.selectedFloor !== null && explodeRig) {
       const cy = explodeRig.floorCenterY(s.selectedFloor, explodeT);
-      const spec = TOWER_FLOORS[s.selectedFloor - 1];
-      const half = (spec ? spec.heightM : 3.6) / 2 + 10;
+      const spec = TOWER_FLOORS[s.selectedFloor - 1]!;
+      const { w: width, d: depth } = footprint(spec);
+      floorHalfDiagonal = Math.hypot(width, depth) / 2;
+      const half = spec.heightM / 2 + 4;
       box = new THREE.Box3(
-        new THREE.Vector3(-10, cy - half, -23),
-        new THREE.Vector3(SLIDE_X + 28, cy + half, 23),
+        new THREE.Vector3(SLIDE_X - width / 2 - 18, cy - half, -depth / 2 - 2),
+        new THREE.Vector3(SLIDE_X + width / 2 + 3, cy + half, depth / 2 + 2),
       );
     } else if (s.mode !== 'overview') {
       const topOff = bandOffsetY(ALL_BANDS.length - 1, explodeT);
@@ -440,7 +447,9 @@ function boot(): void {
     const halfH = size.y * 0.5;
     const halfW = Math.max(size.x, size.z) * 0.5;
     const halfFovH = Math.atan(Math.tan(fovV * 0.5) * safeAspect);
-    const fitD = Math.max(halfH / Math.tan(fovV * 0.5), halfW / Math.tan(halfFovH), 20);
+    // A top-down cutaway also needs room for the foreshortened floor depth.
+    const vertical = Math.max(halfH, floorHalfDiagonal * ISOLATE_MIN_ELEVATION + (floorHalfDiagonal ? 3 : 0));
+    const fitD = Math.max(vertical / Math.tan(fovV * 0.5), halfW / Math.tan(halfFovH), 20);
     const dir = camera.position.clone().sub(controls.target);
     if (dir.lengthSq() < 1e-8) dir.set(0.5, 0.35, 1);
     dir.normalize();
@@ -542,8 +551,8 @@ function boot(): void {
     const stop = currentStop(tour);
     if (stop && (state.mode !== 'floorIsolate' || state.selectedFloor !== stop.level)) tour = TOUR_INITIAL;
     if (explodeRig && state.selectedFloor !== null) {
-      const isHero = hero.show(state.selectedFloor);
-      shell.setFloor(state.selectedFloor, explodeRig.floorCenterY(state.selectedFloor, state.explodeT), isHero);
+      hero.show(state.selectedFloor);
+      shell.setFloor(state.selectedFloor, explodeRig.floorCenterY(state.selectedFloor, state.explodeT));
     } else if (reducedMotion()) {
       shell.hide();
       hero.hide();
@@ -591,6 +600,8 @@ function boot(): void {
     lighting = mode;
     ctx.setLighting(mode);
     setDusk(mode === 'dusk');
+    shell.setDusk(mode === 'dusk');
+    hero.setDusk(mode === 'dusk');
   }
 
   function tourStep(action: TourAction): void {
@@ -617,6 +628,10 @@ function boot(): void {
     if (state.mode !== 'overview') dispatch({ type: 'ESC' });
   });
 
+  const dining = TOWER_FLOORS.find(f => f.hero === 'steakhouse');
+  if (dining) req<HTMLButtonElement>('visit-dining')?.addEventListener('click', () => {
+    dispatch({ type: 'SELECT_FLOOR', level: dining.level });
+  });
   tourStartBtn?.addEventListener('click', () => tourStep({ type: 'START' }));
   tourPrevBtn?.addEventListener('click', () => tourStep({ type: 'PREV' }));
   tourNextBtn?.addEventListener('click', () => tourStep({ type: 'NEXT' }));
@@ -815,6 +830,25 @@ function boot(): void {
       }
       p.chip.style.transform = `translate(${p.tx.toFixed(1)}px, ${p.ty.toFixed(1)}px)`;
       chipRects.push({ l: p.tx, t: p.ty, r: p.tx + p.cw, b: p.ty + p.ch });
+    }
+    // On narrow screens the active band may have no room beside the cutaway.
+    // Keep its name in the closest clear row above or below the floor.
+    if (show && plate && state.selectedFloor !== null) {
+      const selected = TOWER_FLOORS[state.selectedFloor - 1]!;
+      const chip = bandChips.get(selected.band);
+      if (chip?.hidden) {
+        chip.hidden = false;
+        const w = chip.offsetWidth;
+        const h = chip.offsetHeight;
+        const [spot] = placeLabels(
+          [{ id: selected.band, w, h, ax: plate.l, ay: plate.t }],
+          { l: safe.x, t: safe.y, r: safeRight, b: safeBottom }, [plate, ...chipRects], GAP,
+        );
+        if (spot) {
+          chip.style.transform = `translate(${spot.x}px, ${spot.y}px)`;
+          chipRects.push({ l: spot.x, t: spot.y, r: spot.x + w, b: spot.y + h });
+        } else chip.hidden = true;
+      }
     }
     positionRoomLabels(rect, safe, plate, chipRects);
   }
@@ -1259,8 +1293,8 @@ function boot(): void {
 
   applyLighting(lighting);
   if (explodeRig && state.selectedFloor !== null) {
-    const isHero = hero.show(state.selectedFloor);
-    shell.setFloor(state.selectedFloor, explodeRig.floorCenterY(state.selectedFloor, state.explodeT), isHero);
+    hero.show(state.selectedFloor);
+    shell.setFloor(state.selectedFloor, explodeRig.floorCenterY(state.selectedFloor, state.explodeT));
   }
   elevator.place(carLevel, displayedExplode);
   syncHud();

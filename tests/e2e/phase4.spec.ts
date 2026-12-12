@@ -407,13 +407,13 @@ test('keyboard only: every 3D action works with a visible focus ring', async ({ 
   await page.keyboard.press('Enter');
   await page.waitForTimeout(400);
   expect((await env(page)).tour).toMatchObject({ active: true, index: 0 });
-  expect(await live(page)).toContain('Stop 1 of 6: Grand Lobby');
+  expect(await live(page)).toContain('Stop 1 of 7: Grand Lobby');
   await focusByKeyboard(page, 'tour-next');
   await expectFocusRing(page, 'tour-next');
   await page.keyboard.press('Enter');
   await page.waitForTimeout(400);
   expect((await env(page)).tour.index).toBe(1);
-  expect(await live(page)).toContain('Stop 2 of 6: Meeting & Ballroom');
+  expect(await live(page)).toContain('Stop 2 of 7: Meeting & Ballroom');
   await focusByKeyboard(page, 'tour-prev');
   await expectFocusRing(page, 'tour-prev');
   await page.keyboard.press('Enter');
@@ -457,7 +457,7 @@ test('exactly one aria-live=polite region announces floor, mode, tour, lighting'
   expect(await live(page)).toBe('Level 12 selected: Standard Guest Rooms (GR), about 16 keys, theoretical.');
   await page.locator('#tour-start').click();
   await page.waitForTimeout(300);
-  expect(await live(page)).toContain('Stop 1 of 6: Grand Lobby');
+  expect(await live(page)).toContain('Stop 1 of 7: Grand Lobby');
   await page.locator('#lighting-toggle').click();
   expect(await live(page)).toBe('Dusk lighting on.');
   await page.locator('#tour-exit').click();
@@ -654,14 +654,11 @@ test('context loss: paused + announced, restore re-renders with state preserved'
   await openSheet(page, info);
   await page.locator('#tour-start').click();
   await page.waitForTimeout(1500);
-  await page.locator('#tour-next').click();
-  await page.locator('#tour-next').click();
-  await page.locator('#tour-next').click();
-  await page.locator('#tour-next').click();
+  for (let i = 0; i < 5; i++) await page.locator('#tour-next').click();
   await settled(page);
   const stateBefore = await st(page);
   const envBefore = await env(page);
-  expect(envBefore.tour).toMatchObject({ active: true, index: 4 });
+  expect(envBefore.tour).toMatchObject({ active: true, index: 5 });
   expect(envBefore.heroLevel).toBe(47);
 
   await loseContext(page);
@@ -690,7 +687,7 @@ test('context loss: paused + announced, restore re-renders with state preserved'
   expect(await st(page)).toEqual(stateBefore);
   const envAfter = await env(page);
   expect(envAfter.lighting).toBe('dusk');
-  expect(envAfter.tour).toMatchObject({ active: true, index: 4 });
+  expect(envAfter.tour).toMatchObject({ active: true, index: 5 });
   expect(envAfter.heroLevel).toBe(47);
   expect(envAfter.windowLightsVisible).toBe(true);
   expect(await page.evaluate(() => window.__tower!.readCenterPixels())).toBeGreaterThan(0);
@@ -706,7 +703,8 @@ test('context loss: paused + announced, restore re-renders with state preserved'
   expect(await renders(page)).toBe(idle);
   await page.locator('#tour-prev').click();
   await page.waitForTimeout(800);
-  expect((await env(page)).tour.index).toBe(3);
+  expect((await env(page)).tour.index).toBe(4);
+  expect((await env(page)).heroLevel).toBe(25);
 
   // A second cycle behaves identically (no stale handlers / leaked state).
   await loseContext(page);
@@ -714,7 +712,8 @@ test('context loss: paused + announced, restore re-renders with state preserved'
   await restoreContext(page);
   await expect(page.locator('#view-root')).toHaveAttribute('data-gl', 'running');
   expect(await page.evaluate(() => window.__tower!.readCenterPixels())).toBeGreaterThan(0);
-  expect((await env(page)).tour.index).toBe(3);
+  expect((await env(page)).tour.index).toBe(4);
+  expect((await env(page)).heroLevel).toBe(25);
 });
 
 test('context loss without restore falls back to the static view after the timeout', async ({ page }, info) => {
