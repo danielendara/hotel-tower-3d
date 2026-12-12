@@ -1,6 +1,6 @@
 # AGENTS.md
 
-hotel-tower-3d: an interactive 3D exploded-view maquette of a theoretical 50-floor hotel, built as a static site with vanilla Three.js, Vite and strict TypeScript (`strict` + `noUncheckedIndexedAccess` in `tsconfig.json`). There is no backend. Geometry and colour are procedural, and the HUD is plain DOM. Hosting is AWS Amplify static hosting: `amplify.jsonc` holds only `name` + `deploy` (`npm ci`, `npm run build`, output `dist`). There is no Amplify app or deploy yet (`README.md`: "Live URL: pending"); once one exists, production deploys are manual and Daniel does them. Node is not pinned (no `engines`, no `.nvmrc`); CI uses Node 22 (`.github/workflows/ci.yml`). Use npm.
+hotel-tower-3d: an interactive 3D exploded-view maquette of a theoretical 50-floor hotel, built as a static site with vanilla Three.js, Vite and strict TypeScript (`strict` + `noUncheckedIndexedAccess` in `tsconfig.json`). There is no backend. Geometry and colour are procedural, and the HUD is plain DOM. Hosting is AWS Amplify static hosting: `amplify.jsonc` holds only `name` + `deploy` (`npm ci`, `npm run build`, output `dist`). The app is deployed on AWS Amplify at https://hotel-tower-3d.amplify.app; production deploys are manual and auto-build is off. Node is not pinned (no `engines`, no `.nvmrc`); CI uses Node 22 (`.github/workflows/ci.yml`). Use npm.
 
 These instructions are for any coding agent (Claude Code, Codex, Cursor, Grok, etc.).
 
