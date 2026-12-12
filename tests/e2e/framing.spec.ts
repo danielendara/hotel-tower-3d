@@ -4,7 +4,7 @@
 // mobile 390×844).
 import { expect, test, type Page } from '@playwright/test';
 
-const FLOORS = [1, 12, 23, 35, 42, 47, 50];
+const FLOORS = [1, 12, 23, 25, 35, 42, 47, 50];
 const BAND_NAMES = [
   'Podium',
   'Lobby',

@@ -17,17 +17,17 @@ describe('tourReducer', () => {
     expect(tourReducer(s, { type: 'START' })).toBe(s);
   });
 
-  it('NEXT visits all 6 stops in order, then clamps at the last (no wraparound)', () => {
+  it('NEXT visits all 7 stops in order, then clamps at the last (no wraparound)', () => {
     let s = tourReducer(TOUR_INITIAL, { type: 'START' });
     const visited = [s.index];
     for (let i = 0; i < HERO_STOP_COUNT - 1; i += 1) {
       s = tourReducer(s, { type: 'NEXT' });
       visited.push(s.index);
     }
-    expect(visited).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(visited).toEqual([0, 1, 2, 3, 4, 5, 6]);
     expect(canNext(s)).toBe(false);
     expect(tourReducer(s, { type: 'NEXT' })).toBe(s);
-    expect(s.index).toBe(5);
+    expect(s.index).toBe(6);
   });
 
   it('PREV clamps at the first stop (no wraparound)', () => {
@@ -44,7 +44,7 @@ describe('tourReducer', () => {
   });
 
   it('GOTO clamps out-of-range and non-finite indices', () => {
-    expect(tourReducer(TOUR_INITIAL, { type: 'GOTO', index: 99 })).toEqual({ active: true, index: 5 });
+    expect(tourReducer(TOUR_INITIAL, { type: 'GOTO', index: 99 })).toEqual({ active: true, index: 6 });
     expect(tourReducer(TOUR_INITIAL, { type: 'GOTO', index: -4 })).toEqual({ active: true, index: 0 });
     expect(clampStop(Number.NaN)).toBe(0);
   });
@@ -53,7 +53,7 @@ describe('tourReducer', () => {
     expect(currentStop(TOUR_INITIAL)).toBeNull();
     const s: TourState = { active: true, index: 4 };
     expect(currentStop(s)).toBe(HERO_INTERIORS[4]);
-    expect(tourStatusText(s)).toContain('Stop 5 of 6');
-    expect(tourStatusText(s)).toContain('Signature Suite');
+    expect(tourStatusText(s)).toContain('Stop 5 of 7');
+    expect(tourStatusText(s)).toContain('Ember XXV Steakhouse');
   });
 });

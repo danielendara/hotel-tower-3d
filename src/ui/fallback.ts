@@ -20,7 +20,7 @@ function buildSvgPoster(totalHeight: number): string {
         ? '#5a6068'
         : floor.archetype === 'rooftop'
           ? '#8a94a4'
-          : '#9aa8b8';
+          : floor.hero === 'steakhouse' ? '#da9753' : '#9aa8b8';
     rects.push(
       `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="#4a5560" stroke-width="0.5"/>`,
     );

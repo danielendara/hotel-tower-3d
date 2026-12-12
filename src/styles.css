@@ -270,6 +270,19 @@ body {
   cursor: pointer;
 }
 
+#hud #visit-dining {
+  width: 100%;
+  margin-bottom: 10px;
+  background: #522932;
+  color: #ffebc6;
+  border-color: #c49861;
+  font: 600 15px Georgia, serif;
+}
+
+#hud #visit-dining:hover {
+  background: #743c40;
+}
+
 #hud button:hover {
   background: #e1e5df;
 }

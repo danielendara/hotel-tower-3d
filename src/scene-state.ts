@@ -25,7 +25,12 @@ export function parseSceneHash(rawHash: string): SceneState {
   const params = new URLSearchParams(hash);
   const lighting: Lighting = (params.get('light') ?? '').toLowerCase() === 'dusk' ? 'dusk' : 'day';
   let view = parseHash(rawHash);
-  const tourStop = parseTourStop(params.get('tour'));
+  let tourStop = parseTourStop(params.get('tour'));
+  // Shared links made before the dining stop paired stops 5 and 6 with L47 and L50.
+  if (view.mode === 'floorIsolate' && tourStop !== null &&
+      ((tourStop === 4 && view.selectedFloor === 47) || (tourStop === 5 && view.selectedFloor === 50))) {
+    tourStop++;
+  }
   if (tourStop !== null) {
     const stop = HERO_INTERIORS[tourStop];
     if (stop) view = { mode: 'floorIsolate', explodeT: 1, selectedFloor: stop.level };

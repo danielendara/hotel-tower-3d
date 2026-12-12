@@ -66,18 +66,23 @@ export function buildTower(): TowerBuildResult {
     const { level, heightM: h, archetype } = floor;
     const { w, d } = footprint(floor);
     const podium = footprint(floor) === PODIUM;
+    const dining = floor.hero === 'steakhouse';
     const vent = archetype === 'mechanical';
     const roof = archetype === 'rooftop';
     const suite = archetype === 'suite';
     const base = top;
     top += h;
     const mid = base + (h - SLAB) / 2;
-    const projection = podium || suite || roof || vent ? 1.1 : 0.34;
+    const projection = podium || suite || roof || vent || dining ? 1.1 : 0.34;
     cores.add(level, SLATE, 0, mid, 0, w, h - SLAB, d);
-    slabs.add(level, vent ? BRONZE : podium || suite || roof ? STONE : 0x526566, 0, top - SLAB / 2, 0,
+    slabs.add(level, vent || dining ? BRONZE : podium || suite || roof ? STONE : 0x526566, 0, top - SLAB / 2, 0,
       w + 2 * projection, SLAB, d + 2 * projection);
     trim.add(level, vent ? BRONZE : SLATE, 0, top - SLAB - 0.14, 0, w + 0.45, 0.28, d + 0.45);
 
+    if (dining) {
+      trim.add(level, BRONZE, 0, base + 0.15, 0, w + 2, 0.3, d + 2);
+      lights.add(level, 0xffab50, 0, top - SLAB - 0.1, 0, w + 1.9, 0.2, d + 1.9);
+    }
     for (let side = 0; side < 4; side++) {
       const angle = side * Math.PI / 2;
       const sin = Math.sin(angle);
@@ -102,13 +107,14 @@ export function buildTower(): TowerBuildResult {
         const x = (i + 0.5) * pitch - span / 2;
         const paneH = h - SLAB - 0.37;
         const y = base + paneH / 2 + 0.05;
-        const tint = new THREE.Color(0x7fc3ce).multiplyScalar(0.58 + 0.47 * sample());
+        const tint = new THREE.Color(dining ? 0xffbc74 : 0x7fc3ce).multiplyScalar(0.58 + 0.47 * sample());
         part(glass, tint, x, y, 0.04, pitch - 0.08, paneH, 1);
         if (sample() < (podium || roof ? 0.92 : 0.47)) {
           const width = pitch * (0.38 + sample() * 0.49);
           part(lights, sample() < 0.45 ? 0xffbd72 : 0xffe2ac,
             x + (pitch - width) * (sample() - 0.5), y, 0.08, width, paneH * 0.89, 1);
         }
+        if (dining) part(lights, 0xe88c44, x, y, 0.06, pitch - 0.15, paneH * 0.94, 1);
         part(trim, BRONZE, x, y, 0.14, 0.105, paneH, 0.18);
         if (i > 0) {
           const pier = podium || i === 1 || i === count - 1 || suite || Math.abs(i - count / 2) === 1;

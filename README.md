@@ -8,9 +8,9 @@ Interactive 3D exploded-view architectural maquette of a **theoretical** 50-floo
 
 - **Tower overview:** closed 50-floor tower (instanced floor plates, facade bays, core, crown) with orbit, pan and zoom inside bounds.
 - **Band explode:** a 0–100 % slider separates the 9 bands around a visible core column; band chips (with archetype codes) appear past 30 %.
-- **Floor cutaway:** the 50-floor scrubber, or a click on a floor plate, slides that floor sideways out of its band as a cutaway shell with an info panel (level, archetype, band, storey height, theoretical keys, features).
-- **Hero interiors:** Grand Lobby (L1), Meeting & Ballroom (L3), Amenities Deck (L5), Standard Guest Room (L12), Signature Suite (L47) and Rooftop Lounge (L50), each with room labels and thin leader lines to their rooms.
-- **Guided hero tour:** Start / Prev / Next / Exit through the six hero spaces. It never advances on its own.
+- **Floor cutaway:** the 50-floor scrubber, or a click on a floor plate, slides that floor sideways out of its band as a furnished cutaway with an info panel (level, archetype, band, storey height, theoretical keys, features).
+- **Hero interiors:** Grand Lobby (L1), Meeting & Ballroom (L3), Amenities Deck (L5), Standard Guest Room (L12), Ember XXV Steakhouse (L25), Signature Suite (L47) and Rooftop Lounge (L50), each with room labels and thin leader lines to their rooms.
+- **Guided hero tour:** Start / Prev / Next / Exit through the seven hero spaces. It never advances on its own.
 - **Day / dusk lighting** with lit window panes at dusk, plus one elevator car in the core that rides to the selected floor.
 - **Mobile bottom sheet** (viewport ≤ 767 px): collapsed in Overview, one toggle button, 44×44 px touch targets; camera framing and labels use the sheet's final height so nothing sits under it.
 - **WebGL context-loss recovery:** the 3D view pauses, tells you, and rebuilds from the current state when the context returns. If it is not restored within 5 s (or the rebuild fails) a static poster and floor list is shown instead.
@@ -18,11 +18,19 @@ Interactive 3D exploded-view architectural maquette of a **theoretical** 50-floo
 
 ## Model proportions
 
-The 50 storeys rise 183.6 m to the roof slab. A stepped 7.2 m screen encloses the rooftop plant. The four-storey podium measures 52 × 40 m, the main shaft 36 × 30 m and the upper suites and lounge 32 × 28 m. The exterior and cutaways share these dimensions in `src/scene/footprint.ts`. Standard guest floors have two rows of eight rooms around a 7 × 7 m central core.
+The 50 storeys rise 185.4 m to the roof slab. A stepped 7.2 m screen encloses the rooftop plant. The four-storey podium measures 52 × 40 m, the main shaft 36 × 30 m and the upper suites and lounge 32 × 28 m. The exterior and cutaways share these dimensions in `src/scene/footprint.ts`. Standard guest floors have two rows of eight rooms around a 7 × 7 m central core.
 
 These dimensions describe a concept model. The core, columns and transfer floors are schematic. The model does not calculate loads, wind response or structural capacity.
 
 The façade approximates reflected sky using the viewing angle and elevation. At dusk a second set of panes adds warm light. A soft contact shadow anchors the plinth. Each instance records its floor so the explode animation can move the glazing, fins, planting and rooftop screen together.
+
+## Interior rendering
+
+**Ember XXV** occupies the entire 5.4 m high storey at level 25, 90 m above the street. Hotel guests and city diners can sit at the open grill, book the private table for eight or take a curved window booth. Select the steakhouse shortcut, visit tour stop 5 or open `#mode=floor&floor=25&light=dusk`. The hotel has 31 standard guest floors, five club floors and five suite floors (586 keys).
+
+Selecting a floor loads the furnishing module once. The floor slab, lift core and tour landmarks are available while it loads. Each floor reuses the same instance buffers for furniture, planting, brass accents, lamps, water and contact shadows. The program distinguishes 16 standard rooms, 12 club rooms and six suites per respective floor. Public levels have their own layouts, including the 25 m lap pool on level 5 and the rooftop bar on level 50.
+
+Tile joints, timber boards and sunburst inlays use geometry. A static shader draws the pool surface. Neither requires image assets or an idle animation loop.
 
 ## Controls
 
@@ -50,7 +58,7 @@ Every 3D action also has a DOM control in the HUD: Overview / Exploded buttons, 
 
 ### URL state and query parameters
 
-- Hash: `#mode=overview`, `#mode=exploded&explode=0.65`, `#mode=floor&floor=23` (optional `&explode=0..1`), plus `&light=dusk` and `&tour=1..6`. Invalid values clamp or fall back; they never throw.
+- Hash: `#mode=overview`, `#mode=exploded&explode=0.65`, `#mode=floor&floor=23` (optional `&explode=0..1`), plus `&light=dusk` and `&tour=1..7`. Invalid values clamp or fall back; they never throw.
 - `?nowebgl=1` forces the static fallback view.
 - `?debug=1` exposes read-only test hooks on `window.__tower` (used by the Playwright suite). Together with `?debug=1`, `glTimeout=<ms>` (50–60000) shortens the context-restore timeout so tests can reach the fallback quickly; without `?debug` the timeout is always 5 s.
 
@@ -74,7 +82,7 @@ npm run test:e2e      # Playwright, desktop 1440x900 + mobile 390x844 (SwiftShad
 
 - Vite + strict TypeScript + vanilla Three.js. Render on demand: a frame is drawn only on interaction, resize or a running transition, so an idle page renders nothing.
 - `src/data/`: floor program and hero levels (`tower-manifest.ts`), archetype names / codes / features (`archetype-info.ts`), hero interior specs (`hero-interiors.ts`).
-- `src/scene/`: `buildTower` (instanced exterior), `explode` (band layout and rig), `cutaway` and `heroInterior` (the isolated floor), `elevator`, `materials`, `createRenderer` (renderer, lights, DPR cap, GPU release and rebuild), `createCamera` / `fitCamera` / `boundsInView` (framing), `labelLayout` and `leader` (pure label placement and leader lines), `contextLoss` (context-loss state machine and controller).
+- `src/scene/`: `buildTower` (instanced exterior), `explode` (band layout and rig), `cutaway` and `heroInterior` (the isolated floor and tour landmarks), `interiorPlan` and `furnishings` (floor layouts and reusable instance batches), `elevator`, `materials`, `createRenderer` (renderer, lights, DPR cap, GPU release and rebuild), `createCamera` / `fitCamera` / `boundsInView` (framing), `labelLayout` and `leader` (pure label placement and leader lines), `contextLoss` (context-loss state machine and controller).
 - `src/ui/`: keyboard navigation, `announce` (live-region text), `sheet` (bottom-sheet geometry), `fallback` (static view).
 - Pure, unit-tested state: `mode-state.ts` (view reducer and hash codec), `scene-state.ts` (lighting and tour hash), `tour.ts` (tour reducer).
 - `src/main.ts` wires state, scene and the DOM HUD together; `index.html` and `src/styles.css` hold the markup and styles.
