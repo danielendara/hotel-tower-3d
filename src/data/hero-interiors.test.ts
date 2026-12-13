@@ -5,11 +5,11 @@ import {
   CORE_HALF,
   HERO_INTERIORS,
   HERO_STOP_COUNT,
-  PLATE_HALF,
   heroFloorHeight,
   heroInteriorForLevel,
   heroStopIndexForLevel,
 } from './hero-interiors';
+import { footprint } from '../scene/footprint';
 import { TOWER_FLOORS } from './tower-manifest';
 import { createHeroInterior, mergeBoxes } from '../scene/heroInterior';
 
@@ -39,9 +39,10 @@ describe('hero interior registry', () => {
   it('keeps every part inside the plate, below the ceiling and out of the core', () => {
     for (const h of HERO_INTERIORS) {
       const height = heroFloorHeight(h);
+      const { w, d } = footprint(TOWER_FLOORS[h.level - 1]!);
       for (const p of [...h.partitions, ...h.furniture]) {
-        expect(Math.abs(p.x) + p.sx / 2, `${h.id} x`).toBeLessThanOrEqual(PLATE_HALF + 0.01);
-        expect(Math.abs(p.z) + p.sz / 2, `${h.id} z`).toBeLessThanOrEqual(PLATE_HALF + 0.01);
+        expect(Math.abs(p.x) + p.sx / 2, `${h.id} x`).toBeLessThanOrEqual(w / 2 + 0.01);
+        expect(Math.abs(p.z) + p.sz / 2, `${h.id} z`).toBeLessThanOrEqual(d / 2 + 0.01);
         expect(p.y - p.sy / 2, `${h.id} floor`).toBeGreaterThanOrEqual(-0.001);
         expect(p.y + p.sy / 2, `${h.id} ceiling`).toBeLessThanOrEqual(height + 0.001);
         const inCore = Math.abs(p.x) - p.sx / 2 < CORE_HALF && Math.abs(p.z) - p.sz / 2 < CORE_HALF;

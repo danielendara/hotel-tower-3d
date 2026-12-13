@@ -1,19 +1,17 @@
 import { TOWER_FLOORS } from '../data/tower-manifest';
 
+import { footprint } from '../scene/footprint';
+
 function buildSvgPoster(totalHeight: number): string {
   const vbW = 120;
   const vbH = 200;
   const scale = (vbH - 24) / totalHeight;
   const rects: string[] = [];
 
-  const podiumW = 52;
-  const towerW = 40;
-
   let y = 12;
   for (const floor of TOWER_FLOORS) {
     const h = floor.heightM * scale;
-    const isPodium = floor.level <= 4;
-    const w = isPodium ? podiumW : towerW;
+    const w = footprint(floor).w * scale;
     const x = (vbW - w) / 2;
     const fill =
       floor.archetype === 'mechanical'

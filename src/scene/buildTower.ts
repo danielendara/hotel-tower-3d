@@ -158,13 +158,13 @@ export function buildTower(): TowerBuildResult {
     }
     if (level === 1) {
       // Ribbed canopy, lit soffit and paired bronze entry portals.
-      for (let i = -8; i <= 8; i++) trim.add(level, SLATE, i, 4.95, 23, .12, .12, 6.72);
-      lights.add(level, 0xffcc76, 0, 4.47, 26.27, 16.95, .2, 1);
+      for (let i = -8; i <= 8; i++) trim.add(level, SLATE, i, 4.95, d / 2 + 3, .12, .12, 6.72);
+      lights.add(level, 0xffcc76, 0, 4.47, d / 2 + 6.27, 16.95, .2, 1);
       for (const x of [-2, 2]) {
-        trim.add(level, SLATE, x, 1.96, 20.96, 3.6, 3.92, .22);
-        for (const dx of [-1.74, 0, 1.74]) trim.add(level, BRONZE, x + dx, 1.96, 21.1, .14, 3.92, .21);
-        for (const dx of [-.28, .28]) trim.add(level, STONE, x + dx, 1.43, 21.18, .09, 1.3, .16);
-        trim.add(level, BRONZE, x, 3.98, 21.1, 3.66, .16, .24);
+        trim.add(level, SLATE, x, 1.96, d / 2 + .96, 3.6, 3.92, .22);
+        for (const dx of [-1.74, 0, 1.74]) trim.add(level, BRONZE, x + dx, 1.96, d / 2 + 1.1, .14, 3.92, .21);
+        for (const dx of [-.28, .28]) trim.add(level, STONE, x + dx, 1.43, d / 2 + 1.18, .09, 1.3, .16);
+        trim.add(level, BRONZE, x, 3.98, d / 2 + 1.1, 3.66, .16, .24);
       }
       trim.add(level, SLATE, 0, 4.45, d / 2 + 3, 17, 0.55, 6.5);
       trim.add(level, BRONZE, 0, 4.8, d / 2 + 3, 17.5, 0.22, 6.9);
@@ -174,10 +174,10 @@ export function buildTower(): TowerBuildResult {
     // Planted terrace at the change from podium to guest tower.
     const next = TOWER_FLOORS[level];
     if (podium && next && footprint(next).w < w) {
-      for (const x of [-22, 22]) {
-        trim.add(level, STONE, x, top + 0.37, 0, 3.6, 0.74, 33);
-        trim.add(level, 0x455d44, x, top + 0.82, 0, 3.2, 0.3, 32.6);
-        for (let z = -14; z <= 14; z += 4) {
+      for (const x of [-27.5, 27.5]) {
+        trim.add(level, STONE, x, top + 0.37, 0, 3.6, 0.74, 41);
+        trim.add(level, 0x455d44, x, top + 0.82, 0, 3.2, 0.3, 40.6);
+        for (let z = -18; z <= 18; z += 4) {
           trim.add(level, 0x664b35, x, top + 1.6, z, 0.24, 1.6, 0.24);
           trees.add(level, sample() > 0.5 ? 0x699769 : 0x48755a, x, top + 3, z, 1.65, 1.6 + sample(), 1.65);
         }
@@ -195,29 +195,29 @@ export function buildTower(): TowerBuildResult {
     windows);
 
   const site = new Batch();
-  site.add(0, 0xa49885, 0, -0.85, 0, 64, 0.8, 56);
-  site.add(0, STONE, 0, -0.23, 0, 62, 0.46, 54);
-  site.add(0, SLATE, 0, .032, 24, 11, .064, 6);
+  site.add(0, 0xa49885, 0, -0.85, 0, 76, 0.8, 66);
+  site.add(0, STONE, 0, -0.23, 0, 74, 0.46, 64);
+  site.add(0, SLATE, 0, .032, 29, 11, .064, 6);
   for (const sign of [-1, 1]) {
-    for (const offset of [4.8, 5.2]) site.add(0, BRONZE, sign * offset, .078, 24, .12, .034, 6);
-    for (const x of [12, 19, 26]) {
-      site.add(0, BRONZE, sign * x, 0.52, 23.5, 3.6, 1.04, 3.6);
-      site.add(0, 0x42614b, sign * x, 1.23, 23.5, 3.25, 0.5, 3.25);
-      site.add(0, 0x684737, sign * x, 2.2, 23.5, 0.38, 1.65, 0.38);
+    for (const offset of [4.8, 5.2]) site.add(0, BRONZE, sign * offset, .078, 29, .12, .034, 6);
+    for (const x of [13, 22, 31]) {
+      site.add(0, BRONZE, sign * x, 0.52, 28.5, 3.6, 1.04, 3.6);
+      site.add(0, 0x42614b, sign * x, 1.23, 28.5, 3.25, 0.5, 3.25);
+      site.add(0, 0x684737, sign * x, 2.2, 28.5, 0.38, 1.65, 0.38);
       for (let i = 0; i < 3; i++) {
         const a = i * 2.09 + x;
         trees.add(0, i ? 0x507859 : 0x6b8f54, sign * x + .76 * Math.sin(a),
-          4.25 - i * .46, 23.5 + .76 * Math.cos(a), 1.35, 1.91, 1.35);
+          4.25 - i * .46, 28.5 + .76 * Math.cos(a), 1.35, 1.91, 1.35);
       }
     }
   }
   root.add(site.build('plinth', solid), trees.build('trees', solid, new THREE.IcosahedronGeometry(1, 1)));
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(128, 112), shadowMaterial());
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(152, 132), shadowMaterial());
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = -1.26;
   root.add(shadow);
 
-  const box = new THREE.Box3(new THREE.Vector3(-32, -1.25, -28), new THREE.Vector3(32, top + 7.2, 28));
+  const box = new THREE.Box3(new THREE.Vector3(-38, -1.25, -33), new THREE.Vector3(38, top + 7.2, 33));
   return {
     root, heightM: top, boundsRadius: box.getBoundingSphere(new THREE.Sphere()).radius,
     bounds: { box, heightM: top, maxFootprint: PODIUM.w },

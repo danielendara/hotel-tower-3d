@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import type { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { boxFullyInNdc, ndcExtentsForBox } from './boundsInView';
 
 export interface TowerBounds {
   box: THREE.Box3;
@@ -35,56 +34,35 @@ export function fitCameraToTower(
   const distForHeight = halfH / Math.tan(fovV * 0.5);
   const distForWidth = halfW / Math.tan(halfFovH);
   const fitDistance = Math.max(distForHeight, distForWidth, maxFootprint * 0.65);
-  const distance = margin * fitDistance;
-
-  camera.near = Math.max(0.5, distance / 500);
-  camera.far = Math.max(2000, distance + heightM * 4 + maxFootprint * 4);
-  camera.aspect = aspect;
-  camera.updateProjectionMatrix();
-
   controls.target.copy(center);
-
   const azimuth = 0.53;
   const polar = 1.23;
-  const sinP = Math.sin(polar);
-  camera.position.set(
-    center.x + distance * sinP * Math.sin(azimuth),
-    center.y + distance * Math.cos(polar),
-    center.z + distance * sinP * Math.cos(azimuth),
-  );
-  camera.lookAt(controls.target);
-  camera.updateProjectionMatrix();
+  const direction = new THREE.Vector3().setFromSphericalCoords(1, polar, azimuth);
+  camera.position.copy(center).add(direction);
+  camera.lookAt(center);
 
-  const viewDir = camera.position.clone().sub(controls.target).normalize();
-  const savedPos = camera.position.clone();
-  const savedQuat = camera.quaternion.clone();
-
-  const fitsAt = (dist: number, pad = 0.006): boolean => {
-    camera.position.copy(controls.target).add(viewDir.clone().multiplyScalar(dist));
-    camera.lookAt(controls.target);
-    camera.updateProjectionMatrix();
-    return boxFullyInNdc(ndcExtentsForBox(camera, box), pad);
-  };
-
-  let minDistance = distance / margin;
-  while (!fitsAt(minDistance) && minDistance < distance) {
-    minDistance += fitDistance * 0.01;
+  // Solve the perspective limits once for all eight corners. A wide podium
+  // can put the nearest corner outside a fit based on the front elevation.
+  const inverse = camera.quaternion.clone().invert();
+  const point = new THREE.Vector3();
+  let required = fitDistance;
+  const tanV = Math.tan(fovV / 2);
+  for (const x of [box.min.x, box.max.x]) {
+    for (const y of [box.min.y, box.max.y]) {
+      for (const z of [box.min.z, box.max.z]) {
+        point.set(x, y, z).sub(center).applyQuaternion(inverse);
+        const depth = Math.max(Math.abs(point.x) / aspect, Math.abs(point.y)) / tanV;
+        required = Math.max(required, point.z + depth);
+      }
+    }
   }
-  minDistance *= 1.04;
-  if (minDistance >= distance) {
-    minDistance = distance * 0.94;
-  }
-
-  let maxDistance = distance * 2.15;
-  const maxCap = distance * 2.4;
-  while (!fitsAt(maxDistance, 0.01) && maxDistance > distance) {
-    maxDistance -= fitDistance * 0.04;
-  }
-  maxDistance = Math.min(maxDistance, maxCap);
-
-  camera.position.copy(savedPos);
-  camera.quaternion.copy(savedQuat);
-  camera.lookAt(controls.target);
+  const minDistance = required * 1.04;
+  const distance = Math.max(margin * fitDistance, minDistance / .94);
+  const maxDistance = distance * 2.15;
+  camera.position.copy(center).addScaledVector(direction, distance);
+  camera.near = Math.max(0.5, distance / 500);
+  camera.far = Math.max(2000, maxDistance + heightM * 4 + maxFootprint * 4);
+  camera.aspect = aspect;
   camera.updateProjectionMatrix();
 
   controls.minDistance = minDistance;

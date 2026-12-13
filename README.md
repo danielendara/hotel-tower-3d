@@ -8,7 +8,7 @@ Interactive 3D exploded-view architectural maquette of a **theoretical** 50-floo
 
 - **Tower overview:** closed 50-floor tower (instanced floor plates, facade bays, core, crown) with orbit, pan and zoom inside bounds.
 - **Band explode:** a 0–100 % slider separates the 9 bands around a visible core column; band chips (with archetype codes) appear past 30 %.
-- **Floor cutaway:** the 50-floor scrubber, or a click on a floor plate, slides that floor sideways out of its band as a furnished cutaway with an info panel (level, archetype, band, storey height, theoretical keys, features).
+- **Floor cutaway:** the 50-floor scrubber, or a click on a floor plate, slides that floor sideways out of its band as a furnished cutaway with an info panel (level, archetype, band, storey height, theoretical keys, gross square footage, features).
 - **Hero interiors:** Grand Lobby (L1), Meeting & Ballroom (L3), Amenities Deck (L5), Standard Guest Room (L12), Ember XXV Steakhouse (L25), Signature Suite (L47) and Rooftop Lounge (L50), each with room labels and thin leader lines to their rooms.
 - **Guided hero tour:** Start / Prev / Next / Exit through the seven hero spaces. It never advances on its own.
 - **Day / dusk lighting** with lit window panes at dusk, plus one elevator car in the core that rides to the selected floor.
@@ -18,7 +18,7 @@ Interactive 3D exploded-view architectural maquette of a **theoretical** 50-floo
 
 ## Model proportions
 
-The 50 storeys rise 185.4 m to the roof slab. A stepped 7.2 m screen encloses the rooftop plant. The four-storey podium measures 52 × 40 m, the main shaft 36 × 30 m and the upper suites and lounge 32 × 28 m. The exterior and cutaways share these dimensions in `src/scene/footprint.ts`. Standard guest floors have two rows of eight rooms around a 7 × 7 m guest lift bank. Three stair enclosures, a utility chase and two service lifts stack through all 50 cutaways.
+The 50 storeys rise 185.4 m to the roof slab. A stepped 7.2 m screen encloses the rooftop plant. The four-storey podium measures 64 × 50 m, the main shaft 46 × 36 m and the upper suites and lounge 40 × 34 m. The exterior, fallback poster and cutaways share these dimensions in `src/scene/footprint.ts`. Standard guest floors have two rows of eight rooms around a 7 × 7 m guest lift bank. Three stair enclosures, a utility chase and two service lifts stack through all 50 cutaways.
 
 The [floor-by-floor feasibility audit](FEASIBILITY.md) explains the pool move, high-rise egress assumptions, operational tradeoffs and outstanding engineering checks.
 
@@ -28,7 +28,7 @@ The façade approximates a reflected skyline using the viewing angle and elevati
 
 ## Interior rendering
 
-**Ember XXV** occupies the entire 5.4 m high storey at level 25, 90 m above the street. Hotel guests and city diners can sit at the open grill, book the private table for eight or take a curved window booth. Select the steakhouse shortcut, visit tour stop 5 or open `#mode=floor&floor=25&light=dusk`. The hotel has 31 standard guest floors, five club floors and five suite floors (586 keys).
+**Ember XXV** occupies the entire 5.4 m high storey at level 25, 90 m above the street. Hotel guests and city diners can sit at the open grill, book the private table for eight or take a curved window booth. An offset host desk and waiting lounge frame the arrival. A window aisle links the six curved booths. The service bank opens on the kitchen side, with prep and wash-up counters flanking the hearth. Select the steakhouse shortcut, visit tour stop 5 or open `#mode=floor&floor=25&light=dusk`. The hotel has 31 standard guest floors, five club floors and five suite floors (586 keys).
 
 Selecting a floor loads the furnishing module once. The floor slab, lift core and tour landmarks are available while it loads. Each floor reuses the same instance buffers for furniture, planting, brass accents, lamps, water and contact shadows. The program distinguishes 16 standard rooms, 12 club rooms and six suites per respective floor. Public levels have their own layouts, including a 15 m garden pool on level 1, a dry wellness deck on level 5 and the rooftop bar on level 50.
 
