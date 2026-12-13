@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest';
+import * as THREE from 'three';
 import { floorInfoFor } from '../data/archetype-info';
 import { HERO_INTERIORS } from '../data/hero-interiors';
 import { TOWER_FLOORS } from '../data/tower-manifest';
+import { buildTower } from './buildTower';
 import { CORE_WIDTH, footprint, GREASE, RISER, SERVICE, STAIRS, SWIM } from './footprint';
 import { furnishFloor } from './interiorPlan';
 
@@ -143,4 +145,40 @@ it('connects the capture hood to the riser above head height and buffers the roo
     }
   });
   expect([sinks, kings]).toEqual([2, 2]);
+});
+
+it('rises the roof exhaust stack from the grease enclosure to 2.4 m above the plant screen', () => {
+  const roof = TOWER_FLOORS[49]!;
+  let enclosure: number[] | undefined;
+  furnishFloor(roof, (kind, _, x, z, w, d) => {
+    if (kind === 'box' && w === GREASE.w && d === GREASE.d) enclosure = [x, z];
+  });
+  expect(enclosure).toBeDefined();
+
+  const { root } = buildTower();
+  const matrix = new THREE.Matrix4(), pos = new THREE.Vector3(), scale = new THREE.Vector3();
+  const roofParts = (name: string) => {
+    const mesh = root.getObjectByName(name) as THREE.InstancedMesh;
+    return (mesh.userData.levels as number[]).flatMap((level, i) => {
+      if (level !== roof.level) return [];
+      mesh.getMatrixAt(i, matrix);
+      matrix.decompose(pos, new THREE.Quaternion(), scale);
+      return [{ x: pos.x, z: pos.z, w: scale.x, d: scale.z, top: pos.y + scale.y / 2 }];
+    });
+  };
+  const trim = roofParts('architectural-trim');
+  const slab = Math.max(...roofParts('floor-slab-edges').map(p => p.top));
+  // The bronze cap of the top screen tier is the highest trim part over the plant.
+  const screen = Math.max(...trim.filter(p => Math.abs(p.x) < 1).map(p => p.top)) - slab;
+  expect(screen).toBeCloseTo(7.2);
+  // The stack shaft is the only .88 x .88 m part standing above the screen's first tier (the
+  // bronze rim pieces beside the outlet are .88 wide but only .1 deep).
+  const stack = trim.filter(p => Math.abs(p.w - .88) < 1e-6 && Math.abs(p.d - .88) < 1e-6 && p.top - slab > 2.4);
+  expect(stack.length).toBeGreaterThan(0);
+  for (const part of stack) {
+    // Instance matrices are Float32, so compare with a tolerance.
+    expect(part.x).toBeCloseTo(enclosure![0]!, 4);
+    expect(part.z).toBeCloseTo(enclosure![1]!, 4);
+  }
+  expect(Math.max(...stack.map(p => p.top)) - slab).toBeGreaterThanOrEqual(screen + 2.4 - 1e-3);
 });
