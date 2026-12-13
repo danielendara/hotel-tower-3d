@@ -18,7 +18,7 @@ The interactive scene needs WebGL2. The [static view](https://hotel-tower-3d.amp
 
 ## How the hotel evolved
 
-Daniel Endara started the project with Grok Bot using Muse Spark 1.3 and later used 6.3 Astra to refine it. The design grew through repeated walkthroughs. Moving the pool to ground level freed the wellness floor for a larger gym. Widening the tower created room for service lifts, stairs and more varied guest rooms. Putting a restaurant halfway up raised a different question. What happens to the bedrooms above its kitchen?
+Daniel Endara designed the hotel and built it with help from AI coding assistants. The design grew through repeated walkthroughs. Moving the pool to ground level freed the wellness floor for a larger gym. Widening the tower created room for service lifts, stairs and more varied guest rooms. Putting a restaurant halfway up raised a different question. What happens to the bedrooms above its kitchen?
 
 The [design audit](FEASIBILITY.md) records those decisions and the engineering questions still open. The [release notes](CHANGELOG.md) summarize the first public release candidate.
 
