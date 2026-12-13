@@ -38,7 +38,7 @@ describe('furnished cutaways', () => {
     await loaded;
     const group = shell.group.getObjectByName('furnishings')!;
     const size = () => new THREE.Box3().setFromObject(group).getSize(new THREE.Vector3());
-    expect(size().x).toBeLessThan(33);
+    expect(size().x).toBeCloseTo(footprint(TOWER_FLOORS[49]!).w + .2);
     shell.setFloor(1, 0);
     expect(size().y).toBeGreaterThan(6);
     shell.setFloor(23, 0);

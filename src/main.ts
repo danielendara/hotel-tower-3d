@@ -41,14 +41,14 @@ import {
 } from './ui/announce';
 import { isSheetLayout, sheetBodyHeight, sheetTargetRect, type SheetMetrics } from './ui/sheet';
 import { bandGroups, bandOffsetY, createExplodeRig, prettyBandName, type ExplodeRig } from './scene/explode';
-import { footprint } from './scene/footprint';
+import { footprint, PODIUM } from './scene/footprint';
 import { createCutawayShell, SLIDE_X, type CutawayShell } from './scene/cutaway';
 import { archetypeTint } from './scene/materials';
 
 export type ViewMode = 'overview';
 
 const TRANSITION_MS = 750;
-const LABEL_ANCHOR_X = 28;
+const LABEL_ANCHOR_X = PODIUM.w / 2 + 2;
 /** Minimum camera elevation (sin of ~45°) when a floor is isolated. */
 const ISOLATE_MIN_ELEVATION = 0.71;
 
@@ -305,6 +305,8 @@ function boot(): void {
         floorMeta.textContent = current.hero === 'steakhouse' ? info.description :
           `${info.name} (${info.code}) · ${prettyBandName(current.band)} band · ${current.heightM.toFixed(1)} m storey · ` +
           `${info.rooms === 0 ? 'no guest keys' : `~${info.rooms} keys`} (theoretical)`;
+        const { w, d } = footprint(current);
+        floorMeta.textContent += ` · ${Math.round(w * d / .3048 ** 2).toLocaleString('en-US')} ft² gross`;
         floorFeatures.textContent = '';
         for (const f of [...info.features, '3 stairs · 4 guest lifts · 2 service lifts']) {
           const li = document.createElement('li');

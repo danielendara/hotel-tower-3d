@@ -35,7 +35,7 @@ export const ARCHETYPE_INFO: Record<ArchetypeId, ArchetypeInfo> = {
     name: 'Spa, Yoga & Fitness',
     description: 'Amenities deck with yoga, spa treatment rooms and fitness hall.',
     rooms: 0,
-    features: ['Yoga studio · Pool on L1', 'Spa treatment rooms', 'Connected treadmills'],
+    features: ['Yoga studio · Pool on L1', 'Spa treatment rooms', 'Fitness studio and tea counter'],
   },
   standardGuest: {
     id: 'standardGuest',
@@ -43,7 +43,7 @@ export const ARCHETYPE_INFO: Record<ArchetypeId, ArchetypeInfo> = {
     name: 'Standard Guest Rooms',
     description: 'Double-loaded corridor with 16 keys per floor around a central core.',
     rooms: 16,
-    features: ['16 keys per floor', 'Keyless entry', 'Art displays and charging pads'],
+    features: ['16 keys per floor', 'Keyless entry', 'Window seats and charging pads'],
   },
   club: {
     id: 'club',
@@ -97,7 +97,7 @@ const STEAKHOUSE: ArchetypeInfo = {
   name: 'Ember XXV Steakhouse',
   description: 'An open hearth and panoramic tables 90 m above the street.',
   rooms: 0,
-  features: ['Hotel guests and city diners welcome', 'Oak-fired ribeye at the chef’s counter', 'Skyline booths · Private dining for eight'],
+  features: ['Hotel guests and city diners welcome', 'Oak-fired ribeye at the chef’s counter', 'Piano lounge · Private dining for eight'],
 };
 
 export function floorInfoFor(floor: FloorSpec): ArchetypeInfo {

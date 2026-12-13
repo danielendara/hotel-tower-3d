@@ -250,58 +250,61 @@ export function furnishFloor(floor: FloorSpec, draw: DrawPart): void {
 
   function guestRooms(count: number) {
     const pitch = w / GUEST_BAYS;
-    const hall = half + 2;
+    const hall = half + 3.5;
     const depth = d / 2 - hall;
     for (const side of signs) {
-      rug(0, side * 4.56, count * pitch - 0.5, 1.48, accent);
+      rug(0, side * 5.2, count * pitch - 0.5, 2.08, accent);
       for (let i = 0; i < count; i++) {
         const x = (i + 0.5 - count / 2) * pitch;
         const z = side * (hall + depth / 2);
         const featured = hero === 'standardRoom' && i === count - 2 && side === 1;
         const fabric = featured ? wine : (i + level) % 2 ? jade : (accent === jade ? 0x426179 : accent);
         contact(x, side * hall, pitch - .4, .18);
-        contact(x + .74, side * 8.58, 2.72, .15);
-        contact(x - 1.7, side * 12.3, .7, 2.6);
+        contact(x + .74, side * 10.08, 2.72, .15);
+        contact(x - 1.7, side * 13.8, .7, 2.6);
         box(featured ? bronze : 0xb3896d, x, z, pitch - 0.2, depth - 0.3, 0.045, 0.018);
         // Entry closet, with enough clearance to walk past the bathroom.
-        box(walnut, x - 1.86, side * 7.28, .52, 2.19, 1.49);
-        trim(x - 1.58, side * 7.28, .07, .07, .76, .44);
-        portal(x - 1.66, side * hall, side);
+        box(walnut, x - 2.53, side * 8.78, .52, 2.19, 1.49);
+        trim(x - 2.25, side * 8.78, .07, .07, .76, .44);
+        portal(x - pitch / 2 + .55, side * hall, side);
         box(walnut, x + 0.55, side * hall, pitch - 1.1, 0.18, 1.48);
         trim(x + 0.55, side * hall, pitch - 1.1, 0.19, 0.055, 1.48);
         if (i > 0 || count < GUEST_BAYS) box(stone, x - pitch / 2, z, 0.16, depth, 1.74);
         if (i === count - 1 && count < GUEST_BAYS) box(stone, x + pitch / 2, z, 0.16, depth, 1.74);
-        box(fabric, x + 0.44, side * 11.2, 3.12, 3.44, 0.02, 0.063);
-        bed(x + 0.8, side * 11.2, 1, fabric);
-        box(walnut, x - 1.7, side * 12.3, 0.7, 2.6, 0.8);
-        disc(jade, x - 0.93, side * 12.42, 0.66, 0.66, 0.56);
+        box(fabric, x + 0.44, side * 12.7, 3.12, 3.44, 0.02, 0.063);
+        bed(x + 0.8, side * 12.7, 1, fabric);
+        box(walnut, x - 1.7, side * 13.8, 0.7, 2.6, 0.8);
+        disc(jade, x - 0.93, side * 13.92, 0.66, 0.66, 0.56);
         // Media wall, charging pad and desk tablet opposite the bed.
-        box(ink, x - 2.04, side * 10.53, .16, 1.88, 1.6);
-        screen(x - 1.93, side * 10.53, 1.68, .93, Math.PI / 2);
-        box(ink, x - 1.62, side * 12.33, .41, .66, .04, .8);
-        trim(x - 1.65, side * 13.32, .38, .38, .05, .8);
+        box(ink, x - 2.04, side * 12.03, .16, 1.88, 1.6);
+        screen(x - 1.93, side * 12.03, 1.68, .93, Math.PI / 2);
+        box(ink, x - 1.62, side * 13.83, .41, .66, .04, .8);
+        trim(x - 1.65, side * 14.82, .38, .38, .05, .8);
         if ((i + level + side) % 3 === 0) {
-          box(ink, x - 1.68, side * 13.1, .39, .58, .1, .8);
+          box(ink, x - 1.68, side * 14.6, .39, .58, .1, .8);
         }
+        // Upholstered window bench beyond the bed.
+        box(walnut, x, side * 16.35, 3, .85, .36);
+        cushion(fabric, x, side * 16.35, 2.98, .83, .18, .36);
         // Gathered drapery at the edges of the window bay.
         for (const edge of signs) {
           for (let j = 0; j < 3; j++) {
-            box(j % 2 ? 0xb28c62 : stone, x + edge * (1.66 + j * .18), side * 14.59, .18, .31, 1.56, .06);
+            box(j % 2 ? 0xb28c62 : stone, x + edge * (pitch / 2 - .6 + j * .18), side * 17.59, .18, .31, 1.56, .06);
           }
         }
-        box(0x85ada7, x + 0.74, side * 7.1, 2.65, 2.86, 0.02, 0.063);
-        disc(linen, x + .06, side * 6.1, .65, .5, .11, .9);
-        trim(x + .07, side * 5.79, .1, .14, .32, .9);
-        box(0x99c3c6, x + .06, side * 5.62, .82, .08, .52, 1.05);
-        disc(linen, x + .05, side * 7.98, .63, .81, .51);
+        box(0x85ada7, x + 0.74, side * 8.6, 2.65, 2.86, 0.02, 0.063);
+        disc(linen, x + .06, side * 7.6, .65, .5, .11, .9);
+        trim(x + .07, side * 7.29, .1, .14, .32, .9);
+        box(0x99c3c6, x + .06, side * 7.12, .82, .08, .52, 1.05);
+        disc(linen, x + .05, side * 9.48, .63, .81, .51);
         if (featured) {
-          box(sage, 12.5, 6.95, .94, 1.74, .04, .57);
+          box(sage, x + 1.25, 8.45, .94, 1.74, .04, .57);
         } else {
-          box(ink, x + 0.74, side * 8.58, 2.72, 0.15, 1.26);
-          box(stone, x - 0.62, side * 6.61, 0.14, 2.1, 1.26);
-          box(linen, x + 1.29, side * 7, 1.1, 2, 0.55);
-          box(sage, x + 1.29, side * 7, 0.81, 1.7, 0.04, 0.55);
-          box(walnut, x + 0.06, side * 6.11, 0.91, 0.72, 0.9);
+          box(ink, x + 0.74, side * 10.08, 2.72, 0.15, 1.26);
+          box(stone, x - 0.62, side * 8.11, 0.14, 2.1, 1.26);
+          box(linen, x + 1.29, side * 8.5, 1.1, 2, 0.55);
+          box(sage, x + 1.29, side * 8.5, 0.81, 1.7, 0.04, 0.55);
+          box(walnut, x + 0.06, side * 7.61, 0.91, 0.72, 0.9);
         }
       }
     }
@@ -325,6 +328,26 @@ export function furnishFloor(floor: FloorSpec, draw: DrawPart): void {
       box(ink, px, z + 0.6 * side, 0.6, 0.43, 0.03, 0.82);
       box(0x98ced0, px, z + 0.6 * side, 0.49, 0.32, 0.02, 0.85);
     }
+  }
+
+  // A small grand with a curved tail, lacquer rim and brass music rest.
+  function piano(x: number, z: number) {
+    const lacquer = 0x172226;
+    disc(ink, x, z, 5.4, 5.4, .045, .025);
+    disc(gold, x, z, 5.23, 5.23, .018, .07);
+    disc(wine, x, z, 5.08, 5.08, .015, .088);
+    for (const side of signs) box(lacquer, x + side * .8, z + .5, .16, .16, .79, .1);
+    box(lacquer, x - .32, z - 1.22, .16, .16, .79, .1);
+    box(lacquer, x, z, 1.98, 1.62, .43, .81);
+    disc(lacquer, x - .3, z - 1.06, 1.36, 1.57, .43, .81);
+    trim(x, z + .83, 1.98, .06, .075, 1.11);
+    box(linen, x, z + .96, 1.79, .29, .095, .89);
+    for (let i = -10; i <= 10; i++) {
+      if (i % 4) box(ink, x + i * .082, z + .92, .046, .18, .06, .98);
+    }
+    trim(x, z + .58, 1.15, .09, .28, 1.24);
+    box(lacquer, x, z + 1.68, 1.15, .54, .38, .1);
+    cushion(jade, x, z + 1.68, 1.16, .56, .15, .48);
   }
 
   function steakhouse() {
@@ -370,90 +393,112 @@ export function furnishFloor(floor: FloorSpec, draw: DrawPart): void {
       }
     }
 
-    rug(0, 11.3, 34.6, 5.9, jade);
-    for (let i = -2; i <= 2; i++) supper(i * 6.7, 11, true);
-    for (const side of signs) {
-      for (const x of [3.35, 10.05]) readingLamp(side * x, 11.8);
-      for (const z of [-4, 5.6]) {
-        rug(side * 15.2, z, 4.6, 4.5, mahogany);
-        supper(side * 15.2, z);
-      }
-      planter(side * 7.8, 6, 1.4);
-      planter(side * 16.6, 12, 1.25);
-    }
-    medallion(0, 6, 3.7);
-    terminal(-4.8, 5.8, 1.26);
-    for (const side of signs) {
-      terminal(side * 5.45, -7, 1.26, Math.PI);
-      // Fluted brass console and linen service at the edge of each section.
-      const x = side * 16.65;
-      box(walnut, x, 1.1, .86, 2.7, 1.02);
-      trim(x, 1.1, .92, 2.78, .06, 1.02);
-      for (let i = -1; i <= 1; i++) disc(linen, x, 1.1 + i * .78, .59, .59, .16, 1.08);
-    }
-    sofa(4.9, 6.4, 1, velvet);
+    // Arrivals face a clear axis from the guest bank to the skyline.
+    // Host and waiting seats flank it, leaving a walk-through behind both.
+    piano(17.2, 0);
+    medallion(0, 8, 5.2);
+    terminal(-4.8, 8, 1.26);
+    for (let i = -4; i <= 4; i++) trim(-4.8 + i * .27, 7.41, .08, .08, 1.01);
+    rug(5.6, 7.85, 5.9, 3.5, jade);
+    sofa(5.6, 8.93, 1, velvet, 4.6);
+    for (const x of [4.45, 6.75]) table(x, 7.28, .88);
 
-    contact(0, -7, 12, 1.4);
-    contact(0, -11, 6.6, 2.2);
-    contact(-12.8, -9.4, 5.4, 1.8);
-    contact(12.8, -10, 6.2, 2.5);
-    // Open kitchen, glowing coal bed, stepped extraction hood and chef's rail.
-    rug(0, -10.4, 15.6, 7.8, ink);
-    box(walnut, 0, -13.2, 14, 1.6, 1);
-    box(stone, 0, -13.2, 14.2, 1.7, 0.12, 1);
     for (const side of signs) {
-      box(ink, side * 5.2, -13.2, 2.4, 1, 0.04, 1.12);
-      box(copper, side * 3.4, -11.4, 0.4, 1.5, 2.8);
+      planter(side * 9.45, 7.75, .9);
+      readingLamp(side * 1.9, 14.3);
     }
-    box(ink, 0, -11, 6.6, 2.2, 1.1);
-    glow(0, -10.9, 6.3, 1.8, 0.12, 1.1);
-    for (let i = -12; i <= 12; i++) box(ink, i * 0.25, -10.9, 0.11, 1.85, 0.1, 1.22);
+    // Two wings share the window promenade. Leave the turning space at
+    // the west stair open and put the linen stations against the facade.
+    for (const side of signs) {
+      rug(side * 11.2, 14.35, 21.3, 6.1, jade);
+      for (const x of [4, 11, 18]) supper(side * x, 14, true);
+      for (const x of [7.5, 14.5]) readingLamp(side * x, 15.2);
+      for (const x of [12.5, 19.5]) {
+        rug(side * x, 7.75, 5.1, 4.3, mahogany);
+        supper(side * x, 7.75);
+      }
+      planter(side * 21.3, 15, 1.25);
+      terminal(side * 5.45, -10, 1.26, Math.PI);
+      const x = side * 21.8;
+      box(walnut, x, 0, .86, 2.7, 1.02);
+      trim(x, 0, .92, 2.78, .06, 1.02);
+      for (let i = -1; i <= 1; i++) disc(linen, x, i * .78, .59, .59, .16, 1.08);
+    }
+    // The cross-aisle from the service lifts feeds the pass on the east.
+    // Preparation and wash-up stay behind the rail, out of the guest queue.
+    for (const side of signs) {
+      const x = side * 8.93;
+      box(ink, x, -13.2, 1.08, 6.9, 1);
+      box(stone, x, -13.2, 1.14, 7, .11, 1);
+      for (let i = 0; i < 3; i++) {
+        const z = -11.1 - i * 2;
+        if (side > 0) {
+          box(ink, x, z, .8, 1.39, .04, 1.11);
+          trim(x + .44, z, .09, .11, .36, 1.11);
+        } else disc(linen, x, z, .63, .63, .24, 1.11);
+      }
+    }
+    contact(0, -10, 12, 1.4);
+    contact(0, -14, 6.6, 2.2);
+    contact(-16, -12.4, 5.4, 1.8);
+    contact(16, -13, 6.2, 2.5);
+    // Open kitchen, glowing coal bed, stepped extraction hood and chef's rail.
+    rug(0, -13.4, 15.6, 7.8, ink);
+    box(walnut, 0, -16.2, 14, 1.6, 1);
+    box(stone, 0, -16.2, 14.2, 1.7, 0.12, 1);
+    for (const side of signs) {
+      box(ink, side * 5.2, -16.2, 2.4, 1, 0.04, 1.12);
+      box(copper, side * 3.4, -14.4, 0.4, 1.5, 2.8);
+    }
+    box(ink, 0, -14, 6.6, 2.2, 1.1);
+    glow(0, -13.9, 6.3, 1.8, 0.12, 1.1);
+    for (let i = -12; i <= 12; i++) box(ink, i * 0.25, -13.9, 0.11, 1.85, 0.1, 1.22);
     for (let i = 0; i < 4; i++) {
-      box(copper, 0, -11.4, 7.6 - i, 2.6 - i * 0.4, 0.34, 2.8 + i * 0.34);
-      trim(0, -11.4, 7.7 - i, 2.7 - i * 0.4, 0.07, 2.8 + i * 0.34);
+      box(copper, 0, -14.4, 7.6 - i, 2.6 - i * 0.4, 0.34, 2.8 + i * 0.34);
+      trim(0, -14.4, 7.7 - i, 2.7 - i * 0.4, 0.07, 2.8 + i * 0.34);
     }
     // Heat lamps over the pass, carried by a brass gantry.
-    for (const side of signs) trim(side * 4.91, -7.48, .12, .12, 1.07, 1.26);
-    trim(0, -7.48, 9.96, .14, .12, 2.3);
+    for (const side of signs) trim(side * 4.91, -10.48, .12, .12, 1.07, 1.26);
+    trim(0, -10.48, 9.96, .14, .12, 2.3);
     for (let i = -3; i <= 3; i++) {
-      disc(copper, i * 1.42, -7.48, .52, .52, .29, 2.04);
-      glow(i * 1.42, -7.48, .34, .34, .09, 1.95);
-      disc(bronze, i * 1.6, -5.85, 0.38, 0.38, 0.69);
-      disc(velvet, i * 1.6, -5.85, 0.81, 0.81, 0.19, 0.69);
-      disc(linen, i * 1.6, -6.7, 0.5, 0.5, 0.05, 1.26);
+      disc(copper, i * 1.42, -10.48, .52, .52, .29, 2.04);
+      glow(i * 1.42, -10.48, .34, .34, .09, 1.95);
+      disc(bronze, i * 1.6, -8.85, 0.38, 0.38, 0.69);
+      disc(velvet, i * 1.6, -8.85, 0.81, 0.81, 0.19, 0.69);
+      disc(linen, i * 1.6, -9.7, 0.5, 0.5, 0.05, 1.26);
     }
 
     // Wine library with backlit shelves and tasting island.
-    rug(-12.8, -10.1, 8.6, 8, jade);
-    box(mahogany, -12.8, -13.4, 8, 0.7, 3.1);
+    rug(-16, -13.1, 11.2, 8.7, jade);
+    box(mahogany, -16, -16.4, 8, 0.7, 3.1);
     for (let row = 0; row < 3; row++) {
       const y = 0.4 + row * 0.86;
-      trim(-12.8, -12.94, 8, 0.64, 0.1, y);
-      glow(-12.8, -13, 7.9, 0.08, 0.65, y + 0.1);
+      trim(-16, -15.94, 8, 0.64, 0.1, y);
+      glow(-16, -16, 7.9, 0.08, 0.65, y + 0.1);
       for (let i = -6; i <= 6; i++) {
-        const x = -12.8 + i * 0.57;
-        box(i % 3 ? jade : mahogany, x, -12.8, 0.29, 0.24, 0.42, y + 0.1);
-        trim(x, -12.8, 0.13, 0.13, 0.2, y + 0.52);
+        const x = -16 + i * 0.57;
+        box(i % 3 ? jade : mahogany, x, -15.8, 0.29, 0.24, 0.42, y + 0.1);
+        trim(x, -15.8, 0.13, 0.13, 0.2, y + 0.52);
       }
     }
-    box(walnut, -12.8, -9.4, 5.2, 1.6, 1);
-    box(stone, -12.8, -9.4, 5.4, 1.8, 0.12, 1);
-    for (let i = -2; i <= 2; i++) disc(velvet, -12.8 + i, -8, 0.78, 0.78, 0.76);
+    box(walnut, -16, -12.4, 5.2, 1.6, 1);
+    box(stone, -16, -12.4, 5.4, 1.8, 0.12, 1);
+    for (let i = -2; i <= 2; i++) disc(velvet, -16 + i, -11, 0.78, 0.78, 0.76);
 
-    rug(12.8, -10.1, 8.6, 8, mahogany);
-    box(walnut, 12.8, -10, 6, 2.3, 0.75);
-    trim(12.8, -10, 6.2, 2.5, 0.08, 0.75);
-    box(jade, 12.8, -10, 6.1, 2.4, 0.06, 0.83);
+    rug(16, -13.1, 11.2, 8.7, mahogany);
+    box(walnut, 16, -13, 6, 2.3, 0.75);
+    trim(16, -13, 6.2, 2.5, 0.08, 0.75);
+    box(jade, 16, -13, 6.1, 2.4, 0.06, 0.83);
     for (const side of signs) {
-      for (const x of [10.7, 12.1, 13.5, 14.9]) setting(x, -10 + side * 0.8, side > 0 ? 0 : Math.PI, true);
-      candle(12.8 + side * 1.5, -10);
-      for (let i = 0; i < 7; i++) trim(side * 8, -6.3 - i * 1.2, 0.32, 0.16, 2.6);
+      for (const x of [13.9, 15.3, 16.7, 18.1]) setting(x, -13 + side * 0.8, side > 0 ? 0 : Math.PI, true);
+      candle(16 + side * 1.5, -13);
+      for (let i = 0; i < 7; i++) trim(side * 10, -9.3 - i * 1.2, 0.32, 0.16, 2.6);
     }
     // Slatted privacy screen, leaving the west end open for service.
-    box(mahogany, 14.5, -6.35, 5.8, 0.26, 0.72);
-    for (let i = 0; i < 13; i++) trim(11.8 + i * 0.45, -6.35, 0.11, 0.24, 1.43, 0.72);
-    box(walnut, 14.5, -6.35, 5.8, 0.3, 0.1, 2.15);
-    for (const x of [9.5, 16]) planter(x, -13, 1.1);
+    box(mahogany, 18, -9.35, 5.8, 0.26, 0.72);
+    for (let i = 0; i < 13; i++) trim(15.3 + i * 0.45, -9.35, 0.11, 0.24, 1.43, 0.72);
+    box(walnut, 18, -9.35, 5.8, 0.3, 0.1, 2.15);
+    for (const x of [12.5, 20]) planter(x, -16, 1.1);
   }
 
   function kiosk(x: number, z: number, angle: number) {
@@ -490,9 +535,9 @@ export function furnishFloor(floor: FloorSpec, draw: DrawPart): void {
       const edge = x + side * (w / 2 - .1);
       if (x > 0 && side < 0) {
         // Door directly from the service landing to the east stair.
-        box(stone, edge, -.9, .2, 4.6, 1.65);
-        box(jade, edge, 2.1, .2, 1.4, 1.65);
-        box(stone, edge, 3, .2, .4, 1.65);
+        box(stone, edge, .9, .2, 4.6, 1.65);
+        box(jade, edge, -2.1, .2, 1.4, 1.65);
+        box(stone, edge, -3, .2, .4, 1.65);
       } else box(stone, edge, 0, .2, d, 1.65);
       trim(edge, 0, .21, d, .055, 1.65);
     }
@@ -519,36 +564,49 @@ export function furnishFloor(floor: FloorSpec, draw: DrawPart): void {
 
   // Twin back-of-house cars opening onto a shared landing beside the east stair.
   const bank = SERVICE;
-  box(ink, bank.x, -1.65, bank.w, 3.1, 2.34);
-  rug(bank.x, 1.55, bank.w, 3.3, sage);
-  box(stone, 3.7, 1.6, .2, 3.4, 1.34);
+  box(ink, bank.x, 1.65, bank.w, 3.1, 2.34);
+  rug(bank.x, -1.55, bank.w, 3.3, sage);
+  box(stone, 3.7, -1.6, .2, 3.4, 1.34);
   for (const side of signs) {
-    box(stone, bank.x + side * 1.72, 3.3, 1.86, .2, 1.34);
-    box(jade, bank.x + side * .39, 3.3, .76, .16, 1.34);
+    box(stone, bank.x + side * 1.72, -3.3, 1.86, .2, 1.34);
+    box(jade, bank.x + side * .39, -3.3, .76, .16, 1.34);
   }
-  box(stone, 9, 3.3, .2, .2, 1.34);
-  trim(bank.x, 3.3, bank.w, .21, .05, 1.34);
+  box(stone, 9, -3.3, .2, .2, 1.34);
+  trim(bank.x, -3.3, bank.w, .21, .05, 1.34);
   for (let i = 0; i < bank.cars; i++) {
     const pitch = bank.w / bank.cars;
     const x = bank.x - bank.w / 2 + (i + .5) * pitch;
-    box(jade, x, -1.65, pitch - .27, 2.78, .1, 2.34);
-    for (const side of signs) box(bronze, x + side * .48, -.04, .92, .12, 2.06);
-    glow(x, -.03, 1.62, .14, .08, 2.17);
-    for (let j = -2; j <= 2; j++) trim(x, -1.65 + j * .38, 1.35, .12, .045, 2.44);
+    box(jade, x, 1.65, pitch - .27, 2.78, .1, 2.34);
+    for (const side of signs) box(bronze, x + side * .48, .04, .92, .12, 2.06);
+    glow(x, .03, 1.62, .14, .08, 2.17);
+    for (let j = -2; j <= 2; j++) trim(x, 1.65 + j * .38, 1.35, .12, .045, 2.44);
+  }
+
+  // Fluted stone on the guest-facing back of the service shafts.
+  for (let i = -6; i <= 6; i++) {
+    const x = bank.x + i * .38;
+    box(stone, x, 3.24, .25, .13, 2.3);
+    if (i % 3 === 0) glow(x, 3.32, .08, .045, 1.68, .34);
   }
 
   function poolWing() {
     const { x, z, w, d } = SWIM;
     // A separate wet wing beyond the lobby columns, with changing and plant bays.
-    for (const [cz, depth] of [[-6, 26], [15, 8]] as const) {
-      box(jade, -15.95, cz, .22, depth, 2.45);
-      trim(-15.95, cz, .25, depth, .09, 2.45);
+    for (const [cz, depth] of [[-8.9, 31.8], [17.9, 13.8]] as const) {
+      box(jade, -21.95, cz, .22, depth, 2.45);
+      trim(-21.95, cz, .25, depth, .09, 2.45);
     }
     for (const end of signs) {
-      box(jade, -15.95, 9 + end, .18, 1.97, 2.32);
-      trim(-15.8, 9 + end * .25, .11, .11, .97, .78);
+      box(jade, -21.95, 9 + end, .18, 1.97, 2.32);
+      trim(-21.8, 9 + end * .25, .11, .11, .97, .78);
     }
-    for (let i = -6; i <= 2; i++) trim(-15.81, i * 2, .09, .11, 2.45);
+    for (let i = -6; i <= 2; i++) trim(-21.81, i * 2, .09, .11, 2.45);
+    // Sheltered daybeds sit beyond the wet deck.
+    for (const dx of [-3, 0, 3]) {
+      box(walnut, x + dx, 21.3, 1.55, 3.7, .3);
+      cushion(sage, x + dx, 21.3, 1.5, 3.65, .22, .3);
+      cushion(linen, x + dx, 22.6, 1.38, .69, .18, .52);
+    }
     box(stone, x - .8, -13.25, 7.6, .24, 2.45);
     box(jade, x + 3.8, -13.25, 1.6, .22, 2.45);
     box(ink, x, -16.25, 8.7, 5.5, .2);
@@ -581,71 +639,78 @@ export function furnishFloor(floor: FloorSpec, draw: DrawPart): void {
   switch (archetype) {
     case 'standardGuest':
       guestRooms(GUEST_BAYS);
-      planter(-16, 0, 1.3);
+      planter(-21, 0, 1.3);
       // Linen storage beside the service bank, clear of the cross corridor.
-      box(walnut, 16.92, 0, .85, 5.6, 1.98);
+      box(walnut, 21.92, 0, .85, 5.6, 1.98);
       for (let i = -2; i <= 2; i++) {
-        box(jade, 16.45, i * 1.08, .1, 1.01, 1.84, .07);
-        trim(16.34, i * 1.08 + .32, .1, .07, .53, .9);
+        box(jade, 21.45, i * 1.08, .1, 1.01, 1.84, .07);
+        trim(21.34, i * 1.08 + .32, .1, .07, .53, .9);
       }
       break;
     case 'club':
       guestRooms(ARCHETYPE_INFO.club.rooms / 2);
       for (const side of signs) {
-        for (const z of [-10, -5, 5, 10]) table(side * 15.55, z, 1.65, 4);
+        for (const z of [-14, -8, 8, 14]) table(side * 19.85, z, 1.65, 4);
         for (let i = -3; i <= 3; i++) {
-          box(walnut, side * 17.24, i * 1.09, 0.73, 1.02, 1.88);
+          box(walnut, side * 22.24, i * 1.09, 0.73, 1.02, 1.88);
           for (const y of [.72, 1.31]) {
-            box(ink, side * 16.86, i * 1.09, .07, .91, .51, y);
+            box(ink, side * 21.86, i * 1.09, .07, .91, .51, y);
             for (let j = -2; j <= 2; j++) {
-              box([stone, wine, jade][(i + 5 + j) % 3]!, side * 16.8, i * 1.09 + j * .16,
+              box([stone, wine, jade][(i + 5 + j) % 3]!, side * 21.8, i * 1.09 + j * .16,
                 .15, .13, .42 - .04 * Math.abs(j), y);
             }
           }
-          trim(side * 17.24, i * 1.09, 0.81, 1.06, 0.1, 1.88);
+          trim(side * 22.24, i * 1.09, 0.81, 1.06, 0.1, 1.88);
         }
       }
       break;
     case 'suite': {
       const count = ARCHETYPE_INFO.suite.rooms / 2;
-      const pitch = (w - 3.2) / count;
+      const pitch = (w - 4) / count;
       for (const side of signs) {
-        rug(0, side * 4.48, w - 4, 1.36, jade);
+        rug(0, side * 5.17, w - 4, 1.36, jade);
         for (let i = 0; i < count; i++) {
           const x = (i - 1) * pitch;
-          const z = side * 8.95;
-          rug(x, z, pitch - 0.3, 7.4, accent);
-          box(stone, x - pitch / 2, z, 0.19, 7.5, 1.84);
-          if (i === count - 1) box(stone, x + pitch / 2, z, 0.19, 7.5, 1.84);
-          box(walnut, x - 0.68, side * 5.21, pitch - 1.42, 0.19, 1.64);
-          box(stone, x, side * 10.18, 0.18, 4.6, 1.55);
-          bed(x - 2.82, side * 10.55, -1, jade);
-          portal(x + pitch / 2 - .74, side * 5.21, side);
-          screen(x - .15, side * 10.55, 2.07, .62, -Math.PI / 2);
-          screen(x + .15, side * 10.55, 2.07, .62, Math.PI / 2);
+          const z = side * 11.5;
+          rug(x, z, pitch - 0.3, 9.6, accent);
+          box(stone, x - pitch / 2, z, 0.19, 9.6, 1.84);
+          if (i === count - 1) box(stone, x + pitch / 2, z, 0.19, 9.6, 1.84);
+          box(walnut, x - 0.68, side * 6.71, pitch - 1.42, 0.19, 1.64);
+          box(stone, x, side * 12.5, 0.18, 4.6, 1.55);
+          bed(x - 3.2, side * 12.8, -1, jade);
+          portal(x + pitch / 2 - .74, side * 6.71, side);
+          screen(x - .15, side * 12.8, 2.07, .62, -Math.PI / 2);
+          screen(x + .15, side * 12.8, 2.07, .62, Math.PI / 2);
+          // Dressing cabinets beside the bath and a window writing desk.
+          box(walnut, x - 5.38, side * 8.44, .82, 2.94, 1.78);
+          box(stone, x - 2.9, side * 15.7, 3.1, .76, .78);
+          disc(jade, x - 2.9, side * 14.93, .67, .67, .48);
           // Keep the route from the suite entrance to the bedroom clear.
-          box(walnut, x - 1.32, side * 5.72, 1.78, .73, .87);
-          box(stone, x - 1.32, side * 5.72, 1.83, .79, .06, .87);
-          for (const end of signs) disc(linen, x - 1.32 + end * .44, side * 5.72, .65, .55, .12, .93);
-          box(0x99c3c6, x - 1.32, side * 5.35, 1.78, .09, .72, 1.04);
-          glow(x - 1.32, side * 5.35, 1.82, .15, .075, 1.76);
-          disc(linen, x - .92, side * 7.91, .62, .81, .51);
-          sofa(x + 2.35, side * 11.7, side, stone, 3.42);
-          table(x + 2.35, side * 10.05, 1.05);
-          table(x + 2.05, side * 7.12, 1.38, 4);
+          box(walnut, x - 1.32, side * 7.22, 1.78, .73, .87);
+          box(stone, x - 1.32, side * 7.22, 1.83, .79, .06, .87);
+          for (const end of signs) disc(linen, x - 1.32 + end * .44, side * 7.22, .65, .55, .12, .93);
+          box(0x99c3c6, x - 1.32, side * 6.85, 1.78, .09, .72, 1.04);
+          glow(x - 1.32, side * 6.85, 1.82, .15, .075, 1.76);
+          disc(linen, x - .92, side * 9.41, .62, .81, .51);
+          sofa(x + 3.1, side * 14.6, side, stone, 3.42);
+          table(x + 3.1, side * 12.95, 1.05);
+          table(x + 2.9, side * 8.62, 1.38, 4);
           if (!(hero && i === 0 && side === 1)) {
-            box(jade, x - 2.88, side * 8.42, 3.6, 0.19, 1.5);
-            box(linen, x - 2.84, side * 6.95, 2.24, 1.21, 0.59);
-            box(sage, x - 2.84, side * 6.95, 1.96, 0.94, 0.05, 0.59);
+            box(jade, x - 3.2, side * 9.92, 3.6, 0.19, 1.5);
+            box(linen, x - 3.2, side * 8.45, 2.24, 1.21, 0.59);
+            box(sage, x - 3.2, side * 8.45, 1.96, 0.94, 0.05, 0.59);
           }
         }
-        for (const z of [-11, -4, 4, 11]) planter(side * 15.04, z, 0.82);
+        for (const z of [-11, -4, 4, 11]) planter(side * 19.04, z, 0.82);
       }
       break;
     }
     case 'lobby':
       if (hero) {
         poolWing();
+        piano(-13.4, 17.6);
+        sofa(-17.1, 20.8, 1, jade, 4.2);
+        sofa(-13.4, 22, 1, wine, 3.4);
         // Reflecting pool and stepped illuminated glass sculpture on the arrival axis.
         disc(ink, 0, -11.3, 6.2, 6.2, .35, .16);
         disc(gold, 0, -11.3, 5.99, 5.99, .06, .51);
@@ -663,7 +728,11 @@ export function furnishFloor(floor: FloorSpec, draw: DrawPart): void {
       }
       for (const side of signs) {
         medallion(0, side * 11.3, 9);
-        kiosk(side * 5.3, hero ? 13.9 : -4.7, -side * .35);
+        kiosk(side * 5.3, hero ? 17.9 : -6.4, -side * .35);
+        if (!hero) {
+          // Mezzanine reading bays beyond the cafe tables.
+          for (const z of [-20, 20]) sofa(side * 11, z, Math.sign(z), jade, 5.6);
+        }
         if (hero) contact(side * 10, 8.5, 7.3, 1.4);
         if (hero && side < 0) {
           rug(-10, -10, 6.8, 6.4, wine);
@@ -671,23 +740,23 @@ export function furnishFloor(floor: FloorSpec, draw: DrawPart): void {
           for (const x of [-12.7, -7.3]) readingLamp(x, -10);
           for (const x of [-11, -9]) disc(jade, x, -8.6, 0.86, 0.86, 0.61);
         } else salon(side * 10, -10, side > 0 ? jade : wine);
-        for (const z of [-12, 0, 12]) {
+        for (const z of [-15, 0, 15]) {
           if (hero && side < 0) continue;
-          if (hero && z === -12) {
+          if (hero && z === -15) {
             // Receiving counter and storage on the service side of the arrival hall.
-            box(stone, 20, -7, 8, .24, 2.4);
-            for (const x of [17.3, 23.6]) {
+            box(stone, 24, -7, 11, .24, 2.4);
+            for (const x of [17.3, 24.6, 28.6]) {
               box(walnut, x, -16, 2.2, 1.5, 2.42);
               box(jade, x, -11, 2.8, 1.2, .94);
             }
-          } else if (hero) salon(side * 20, z, jade);
+          } else if (hero) salon(side * 25, z, jade);
           else {
-            rug(side * 20, z, 7, 7, wine);
-            table(side * 20, z, 3, 6);
+            rug(side * 25, z, 7, 7, wine);
+            table(side * 25, z, 3, 6);
           }
         }
-        for (const z of [-16, -6, 6, 16]) {
-          const x = side * 15;
+        for (const z of [-20, -7, 7, 20]) {
+          const x = side * 19.7;
           const h = floor.heightM - 1.4;
           shadow(x + .29, z - .48, 3.25, 3.8);
           disc(ink, x, z, 1.64, 1.64, 0.46);
@@ -705,112 +774,128 @@ export function furnishFloor(floor: FloorSpec, draw: DrawPart): void {
             glow(side * 10 + i * 0.6, 6.21, 0.13, 0.13, 1.8 - Math.abs(i) * 0.17, 0.58);
           }
           for (let i = -2; i <= 2; i++) disc(wine, 10 + i * 1.31, 9.98, 0.78, 0.78, 0.81);
-          table(side * 10, 14.5, 1.7, 4);
+          table(side * 10, 17.5, 1.7, 4);
         } else salon(side * 10, 10, wine);
-        for (const z of [-17, 17]) planter(side * 23.5, z, 1.5);
+        for (const z of [-21, 21]) if (!hero || side > 0) planter(side * 28.5, z, 1.5);
         for (const z of [-8, 8]) planter(side * 5.5, z, 1.25);
       }
       break;
     case 'meeting':
       if (hero) {
-        rug(-16.6, 0, 6.8, 13, wine);
-        for (const end of signs) rug(-12.5, end * 11.15, 15.4, 12.8, wine);
-        box(walnut, -22.35, 0, 4.3, 15, 0.72);
-        box(jade, -24.43, 0, 0.28, 15, 2.97);
-        for (let i = -7; i <= 7; i++) trim(-24.22, i, 0.15, 0.16, 2.94);
-        screen(-24.04, 0, 7.8, .84, Math.PI / 2, 2.08);
+        rug(-22.6, 0, 6.8, 13, wine);
+        for (const end of signs) rug(-18.5, end * 14, 19, 15, wine);
+        box(walnut, -28.35, 0, 4.3, 15, 0.72);
+        box(jade, -30.43, 0, 0.28, 15, 2.97);
+        for (let i = -7; i <= 7; i++) trim(-30.22, i, 0.15, 0.16, 2.94);
+        screen(-30.04, 0, 7.8, .84, Math.PI / 2, 2.08);
         for (const side of signs) {
-          box(ink, -23.6, side * 5.2, .9, 1.1, 2.2, .72);
+          box(ink, -29.6, side * 5.2, .9, 1.1, 2.2, .72);
           for (let i = 0; i < 3; i++) {
-            box(walnut, -20.2 + i * .4, side * 6, .4, 2.6, .54 - .18 * i);
+            box(walnut, -26.2 + i * .4, side * 6, .4, 2.6, .54 - .18 * i);
           }
           kiosk(4.7, side * 8, -Math.PI / 2);
         }
-        box(walnut, -21.7, 2.1, .76, 1.16, 1.09, .72);
-        trim(-21.7, 2.1, .93, 1.32, .08, 1.81);
-        for (const x of [-16, -9]) for (const z of [-14, -8, 8, 14]) table(x, z, 2.92, 6);
+        box(walnut, -27.7, 2.1, .76, 1.16, 1.09, .72);
+        trim(-27.7, 2.1, .93, 1.32, .08, 1.81);
+        for (const x of [-22, -13]) for (const z of [-18, -10, 10, 18]) table(x, z, 2.92, 6);
         for (const side of signs) {
-          boardroom(10, side * 10, true);
-          boardroom(20, side * 10);
-          box(stone, 15, side * 10, 0.24, 17, 1.72);
+          boardroom(13, side * 13, true);
+          boardroom(25, side * 13);
+          box(stone, 19, side * 13, 0.24, 14, 1.72);
         }
-        salon(20, 0, wine);
+        salon(25, 0, wine);
       } else {
         for (const side of signs) {
           for (const z of [-8, 8]) kiosk(side * 4.99, z, -side * Math.PI / 2);
-          for (const z of [-12, 0, 12]) {
-            boardroom(side * 18, z);
-            if (z !== 0) boardroom(side * 8.8, z);
+          for (const z of [-15, 0, 15]) {
+            boardroom(side * 25, z);
+            if (z !== 0) boardroom(side * 12, z);
           }
-          for (const z of [-6, 6]) {
-            for (const x of [7.5, 14.5, 21.5]) box(stone, side * x, z, 5, .25, 1.95);
+          for (const z of [-7, 7]) {
+            for (const x of [10, 18, 26]) box(stone, side * x, z, 5, .25, 1.95);
           }
-          for (const z of [-13, 0, 13]) box(walnut, side * 13.5, z, 0.2, 8, 1.95);
+          for (const z of [-15, 15]) box(walnut, side * 18.5, z, 0.2, 8, 1.95);
         }
       }
-      for (const side of signs) medallion(0, side * 12, 6.5);
+      for (const side of signs) {
+        medallion(0, side * 16, 8.5);
+        // Coffee service at the far end of the pre-function gallery.
+        box(walnut, 19, side * 21.8, 8, 1.25, 1.05);
+        box(stone, 19, side * 21.8, 8.18, 1.36, .11, 1.05);
+        for (const x of [16.3, 17.4, 20.6, 21.7]) {
+          disc(ink, x, side * 21.8, .68, .68, .94, 1.16);
+          disc(bronze, x, side * 21.8, .71, .71, .09, 2.1);
+        }
+      }
       break;
     case 'amenity':
+      // Quiet tea counter on the east wall, between treatments and the gym.
+      box(walnut, 21.5, 0, 1.2, 6, 1);
+      box(stone, 21.5, 0, 1.28, 6.12, .1, 1);
+      for (const end of signs) {
+        planter(21.5, end * 4, .98);
+        for (let i = 0; i < 4; i++) disc(jade, 21.5, end * (.78 + i * .58), .35, .35, .28, 1.1);
+      }
       // Dry wellness level. A quiet practice studio and recovery lounge
       // replace the suspended basin and hot tubs above meeting rooms.
-      rug(-10.5, -9.7, 12.4, 8.5, sage);
-      for (const x of [-15, -12, -9, -6]) {
-        for (const z of [-11.6, -7.8]) {
+      rug(-14, -11.7, 16, 10, sage);
+      for (const x of [-20, -16, -12, -8]) {
+        for (const z of [-14, -9.5]) {
           box(jade, x, z, 1.34, 2.8, .055, .09);
           cushion(linen, x, z - .99, 1.1, .47, .22, .145);
           box(bronze, x + .97, z, .36, .55, .31, .09);
         }
-        contact(x, 10, 1.55, 3.85);
-        box(walnut, x, 10, 1.55, 3.85, .32);
-        cushion(linen, x, 10, 1.5, 3.8, .19, .32);
-        cushion(jade, x, 11.3, 1.44, .95, .24, .51);
+        contact(x, 12, 1.55, 3.85);
+        box(walnut, x, 12, 1.55, 3.85, .32);
+        cushion(linen, x, 12, 1.5, 3.8, .19, .32);
+        cushion(jade, x, 13.3, 1.44, .95, .24, .51);
         readingLamp(x + .95, 11.4);
       }
       for (const side of signs) {
-        medallion(0, side * 9.7, 6.4);
-        for (const x of [-15, -6, 5, 16]) planter(x, side * 13.65);
+        medallion(0, side * 11.7, 6.4);
+        for (const x of [-20, -7, 6, 20]) planter(x, side * 16.65);
         box(walnut, 4.41, side * 9, 1.18, 3.2, .93);
         trim(4.41, side * 9, 1.23, 3.25, .06, .93);
         for (let i = -2; i <= 2; i++) cushion(linen, 4.41, side * 9 + .58 * i, .93, .51, .24, .99);
       }
-      rug(11, -9, 9, 8, sage);
-      for (const x of [9, 13]) {
-        contact(x, -9, 1.35, 3.6);
-        cushion(jade, x, -8, 1.32, .76, .16, .74);
-        cushion(linen, x, -10.2, 1.08, .68, .18, .74);
-        readingLamp(x, -12.1);
+      rug(14, -12, 13, 10, sage);
+      for (const x of [11, 17]) {
+        contact(x, -12, 1.35, 3.6);
+        cushion(jade, x, -11, 1.32, .76, .16, .74);
+        cushion(linen, x, -13.2, 1.08, .68, .18, .74);
+        readingLamp(x, -15.1);
       }
-      box(walnut, 11, -9, 0.19, 7.6, 1.52);
-      for (const x of [8, 10.4, 12.8, 15.2]) {
-        contact(x, 9, 1.36, 3.65);
-        box(ink, x, 9, 1.36, 3.65, 0.29);
-        box(0x66716e, x, 9, 1.04, 3.18, 0.05, 0.29);
-        for (const side of signs) trim(x + side * 0.56, 7.5, 0.13, 0.13, 1.35);
-        screen(x, 7.5, 1.23, 1.35);
-        for (const hand of signs) box(ink, x + hand * .56, 8.05, .13, 1.3, .12, 1.19);
+      box(walnut, 14, -12, 0.19, 10, 1.52);
+      for (const x of [9.5, 13, 16.5, 20]) {
+        contact(x, 11, 1.36, 3.65);
+        box(ink, x, 11, 1.36, 3.65, 0.29);
+        box(0x66716e, x, 11, 1.04, 3.18, 0.05, 0.29);
+        for (const side of signs) trim(x + side * 0.56, 9.5, 0.13, 0.13, 1.35);
+        screen(x, 9.5, 1.23, 1.35);
+        for (const hand of signs) box(ink, x + hand * .56, 10.05, .13, 1.3, .12, 1.19);
       }
-      for (const x of [9, 13]) {
-        box(ink, x, 12.55, 3.47, .83, .61);
+      for (const x of [11, 17]) {
+        box(ink, x, 14.55, 3.47, .83, .61);
         for (let i = -2; i <= 2; i++) {
-          trim(x + i * .61, 12.55, .12, .68, .1, .75);
-          for (const end of signs) box(ink, x + i * .61, 12.55 + end * .31, .41, .23, .4, .61);
+          trim(x + i * .61, 14.55, .12, .68, .1, .75);
+          for (const end of signs) box(ink, x + i * .61, 14.55 + end * .31, .41, .23, .4, .61);
         }
       }
       break;
     case 'mechanical':
       for (const side of signs) {
-        for (const z of [-9, 9]) {
-          const x = side * 11;
+        for (const z of [-11.5, 11.5]) {
+          const x = side * 15;
           contact(x, z, 9, 6.5);
           box(ink, x, z, 9, 6.5, 0.24);
           for (const pipe of signs) {
             const outlet = z + pipe * 1.55;
-            box(pipe > 0 ? 0x47859d : 0xb75433, side * 15.8, outlet, 1.94, .34, .34, .51);
-            trim(side * 16.5 + pipe * .32, outlet, .44, .44, .54, .35);
+            box(pipe > 0 ? 0x47859d : 0xb75433, side * 19.8, outlet, 1.94, .34, .34, .51);
+            trim(side * 20.5 + pipe * .32, outlet, .44, .44, .54, .35);
           }
-          box(ink, side * 6.35, z, .73, 2.42, 1.93);
-          screen(side * 5.93, z, 1.46, .88, -side * Math.PI / 2);
-          for (let i = -2; i <= 2; i++) glow(side * 5.94, z + i * .25, .12, .11, .1, .58);
+          box(ink, side * 10.35, z, .73, 2.42, 1.93);
+          screen(side * 9.93, z, 1.46, .88, -side * Math.PI / 2);
+          for (let i = -2; i <= 2; i++) glow(side * 9.94, z + i * .25, .12, .11, .1, .58);
           box(0x78908c, x, z, 8.6, 6.1, 1.52, 0.24);
           for (const offset of signs) {
             const cx = x + offset * 2.06;
@@ -821,46 +906,49 @@ export function furnishFloor(floor: FloorSpec, draw: DrawPart): void {
           for (let i = -4; i <= 4; i++) box(ink, x + i * 0.88, z + 3.07, 0.35, 0.15, 1.17, 0.45);
         }
         for (const x of [-1.6, 1.6]) {
-          disc(ink, x, side * 10, 2.9, 2.9, 2.14);
-          disc(bronze, x, side * 10, 3, 3, 0.2, 2.14);
-          disc(sage, x, side * 10, 2.87, 2.87, 0.18, 2.34);
+          disc(ink, x, side * 12, 2.9, 2.9, 2.14);
+          disc(bronze, x, side * 12, 3, 3, 0.2, 2.14);
+          disc(sage, x, side * 12, 2.87, 2.87, 0.18, 2.34);
         }
-        for (const offset of signs) trim(side * 16.5 + offset * 0.32, 0, 0.31, 26, 0.31, 0.4);
+        for (const offset of signs) trim(side * 20.5 + offset * 0.32, 0, 0.31, 31, 0.31, 0.4);
       }
       break;
     case 'rooftop':
-      bottleWall(0, -11.37, 17);
-      contact(0, -9, 12.3, 1.4);
-      for (const x of [-5.5, 5.5]) terminal(x, -9, 1.26, Math.PI);
-      for (const x of [-7.1, 7.1]) readingLamp(x, -9);
+      bottleWall(0, -14.37, 17);
+      contact(0, -12, 12.3, 1.4);
+      for (const x of [-5.5, 5.5]) terminal(x, -12, 1.26, Math.PI);
+      for (const x of [-7.1, 7.1]) readingLamp(x, -12);
       for (let i = -4; i <= 4; i++) {
-        disc(wine, i * 1.31, -7.44, 0.78, 0.78, 0.86);
-        disc(linen, i * 1.31, -8.74, .25, .25, .24, 1.26);
+        disc(wine, i * 1.31, -10.44, 0.78, 0.78, 0.86);
+        disc(linen, i * 1.31, -11.74, .25, .25, .24, 1.26);
       }
       for (const side of signs) {
-        salon(side * 8, 8, jade, side < 0);
-        table(side * 10.7, -8.5, 2.2, 5);
+        salon(side * 10, 10, jade, side < 0);
+        // Sunset benches behind the viewing scopes, clear of the stair approaches.
+        sofa(side * 14.5, 15.8, 1, sage, 5.6);
+        for (const x of [13, 16]) table(side * x, 14.25, .96);
+        table(side * 13.7, -11.5, 2.2, 5);
         // Brass viewing scopes with fork mounts and a hooded lens.
         const x = side * 4.35;
-        disc(ink, x, 12.6, .92, .92, .2);
-        disc(bronze, x, 12.6, .22, .22, 1.26, .2);
-        box(ink, x, 12.6, .58, 1.16, .48, 1.46);
-        trim(x, 13.17, .64, .14, .54, 1.43);
-        for (const eye of signs) box(ink, x + eye * .15, 11.9, .17, .3, .2, 1.61);
-        for (const z of [-11, -6, 9]) planter(side * 14, z, 1.42);
-        for (const z of [-4.5, 6.5]) readingLamp(side * 14, z);
+        disc(ink, x, 15.6, .92, .92, .2);
+        disc(bronze, x, 15.6, .22, .22, 1.26, .2);
+        box(ink, x, 15.6, .58, 1.16, .48, 1.46);
+        trim(x, 16.17, .64, .14, .54, 1.43);
+        for (const eye of signs) box(ink, x + eye * .15, 14.9, .17, .3, .2, 1.61);
+        for (const z of [-11, -6, 9]) planter(side * 18, z, 1.42);
+        for (const z of [-4.5, 6.5]) readingLamp(side * 18, z);
       }
-      disc(ink, 8, 8, 2.6, 2.6, 0.91);
-      disc(bronze, 8, 8, 2.21, 2.21, 0.13, 0.91);
-      disc(ink, 8, 8, 2.01, 2.01, .06, 1.04);
+      disc(ink, 10, 10, 2.6, 2.6, 0.91);
+      disc(bronze, 10, 10, 2.21, 2.21, 0.13, 0.91);
+      disc(ink, 10, 10, 2.01, 2.01, .06, 1.04);
       for (let i = 0; i < 15; i++) {
         const a = i * Math.PI * 2 / 15;
-        const x = 8 + Math.sin(a) * .66, z = 8 + Math.cos(a) * .66;
+        const x = 10 + Math.sin(a) * .66, z = 10 + Math.cos(a) * .66;
         disc(i % 2 ? bronze : walnut, x, z, .32, .32, .18, 1.1);
         glow(x, z, .16, .16, .18 + .08 * (i % 4), 1.28, a);
       }
-      draw('shadow', gold, 8, 8, 5.5, 5.5, .002, .092);
-      medallion(0, 8, 6.7);
+      draw('shadow', gold, 10, 10, 5.5, 5.5, .002, .092);
+      medallion(0, 10, 6.7);
       break;
   }
 }
