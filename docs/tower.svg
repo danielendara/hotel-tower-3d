@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 400" width="1040" height="400" role="img" aria-labelledby="title desc">
+  <title id="title">Hotel Tower in section</title>
+  <desc id="desc">A stylized bronze and jade elevation with a pool at grade, Ember XXV midway up the tower and a rooftop lounge above the suites.</desc>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#0b2028"/><stop offset="1" stop-color="#205050"/>
+    </linearGradient>
+    <pattern id="bays" width="14" height="6" patternUnits="userSpaceOnUse">
+      <rect width="14" height="6" fill="#ab8656"/>
+      <rect width="12" height="5" fill="#18353b"/>
+      <path d="M2 1h6v3H2z" fill="#52807d"/>
+    </pattern>
+    <pattern id="lights" width="56" height="30" patternUnits="userSpaceOnUse">
+      <path d="M2 1h8v3H2zM30 7h8v3h-8zM16 19h8v3h-8zM44 25h8v3h-8z" fill="#ffe1a1"/>
+    </pattern>
+    <pattern id="gold" width="14" height="12" patternUnits="userSpaceOnUse">
+      <rect width="14" height="12" fill="#ffcc82"/>
+      <path d="M0 0v12" stroke="#77452c" stroke-width="5"/>
+    </pattern>
+    <path id="tower" d="M434 354v-30h23V84h7V48h112v36h7v240h23v30z"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1040v400H0z"/>
+  <g stroke="#d6ae71" fill="none">
+    <path opacity=".5" d="M18 18h1004v364H18zM25 25h990v350H25z"/>
+    <path d="M52 354h936M476 48v-8h22v-8h44v8h22v8"/>
+    <path d="M52 91h240l42 42h123M52 306h218l42 32h122M576 52h113l39 39h260M583 201h405"/>
+  </g>
+  <use href="#tower" fill="url(#bays)" stroke="#f6d09a" stroke-width="2"/>
+  <use href="#tower" fill="url(#lights)"/>
+  <path fill="url(#gold)" d="M464 48h112v9H464zM453 195h134v12H453zM434 342h172v12H434z"/>
+  <path d="M457 116h126M457 312h126" stroke="#0d2428" stroke-width="5"/>
+  <g fill="#f9d195" font-family="system-ui,sans-serif" font-weight="600" font-size="14" letter-spacing="3">
+    <text x="52" y="78">HOTEL TOWER</text><text x="52" y="293">01 · GARDEN POOL</text>
+    <text x="988" y="78" text-anchor="end">50 · SKY LOUNGE</text>
+    <text x="988" y="188" text-anchor="end">25 · EMBER XXV</text>
+  </g>
+  <g font-family="Georgia,serif" fill="#fff2db">
+    <text x="52" y="154" font-size="48">50 floors</text>
+    <text x="52" y="208" font-size="48">586 rooms</text>
+    <text x="988" y="241" font-size="26" text-anchor="end">A steakhouse in the sky</text>
+  </g>
+</svg>
