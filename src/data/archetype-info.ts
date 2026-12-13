@@ -50,7 +50,7 @@ export const ARCHETYPE_INFO: Record<ArchetypeId, ArchetypeInfo> = {
     id: 'club',
     code: 'CL',
     name: 'Executive Club Floors',
-    description: 'Club-level keys with a shared lounge on each floor.',
+    description: 'Club-level keys with reading tables and a library at the ends of each floor.',
     rooms: 12,
     features: ['12 keys per floor', 'Smart room controls', 'Reading tables and library'],
   },

@@ -147,6 +147,42 @@ it('connects the capture hood to the riser above head height and buffers the roo
   expect([sinks, kings]).toEqual([2, 2]);
 });
 
+it('buffers only the two kings over the hood and names the unbuffered rooms over the duct and wash-up', () => {
+  // L25 equipment footprints as [x0, x1] in metres: island and hood, high duct run, warewasher.
+  const island = [-3.3, 3.3], duct = [GREASE.x, 0], wash = [8.43, 9.43];
+  let sawIsland = false, sawWash = false;
+  furnishFloor(TOWER_FLOORS[24]!, (kind, _, x, z, w, d, h) => {
+    if (kind !== 'box') return;
+    if (x === 0 && z === -14 && w === 6.6 && d === 2.2 && h === 1.02) sawIsland = true;
+    if (x === 8.93 && z === -15.1 && w === 1 && d === 1.52) sawWash = true;
+  });
+  expect([sawIsland, sawWash]).toEqual([true, true]);
+
+  // South L26 rooms: bed nearest the corridor (largest z) and half the room pitch.
+  // Buffered rooms drop the window bench (z -16.35) for the writing desk.
+  const rooms = new Map<number, { z: number; half: number }>(), benches = new Set<number>();
+  furnishFloor(TOWER_FLOORS[25]!, (kind, _, x, z, w, d) => {
+    if (kind === 'cushion' && z === -16.35 && w === 2.98) benches.add(Math.round(x * 10) / 10);
+    if (kind !== 'cushion' || z >= 0 || w < 2.1 || d < 1.5) return;
+    const key = Math.round(x * 10) / 10;
+    rooms.set(key, { z: Math.max(rooms.get(key)?.z ?? -Infinity, z), half: w === 2.1 ? 3.125 : 2.625 });
+  });
+  expect(rooms.size).toBe(8);
+  const over = (x: number, half: number, [a, b]: number[]) => x + half > a! && x - half < b!;
+  const buffered: number[] = [], exposed: number[] = [];
+  for (const [x, { z, half }] of [...rooms].sort((a, b) => a[0] - b[0])) {
+    const kitchen = over(x, half, island) || over(x, half, duct) || over(x, half, wash);
+    const flipped = !benches.has(Math.round((x - .8) * 10) / 10);
+    expect(z > -10, String(x)).toBe(flipped && half === 2.625);
+    if (flipped) buffered.push(x);
+    else if (kitchen) exposed.push(x);
+  }
+  // Only the kings over the island pull their beds to z -9.65. The double queens over the duct
+  // (-7.58) and warewasher (9.18) keep the standard layout and rely on ceiling treatment.
+  expect(buffered).toEqual([-1.8, 3.4]);
+  expect(exposed).toEqual([-7.6, 9.2]);
+});
+
 it('rises the roof exhaust stack from the grease enclosure to 2.4 m above the plant screen', () => {
   const roof = TOWER_FLOORS[49]!;
   let enclosure: number[] | undefined;
