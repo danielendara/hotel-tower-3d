@@ -79,7 +79,7 @@ export function createFurnishings(): Furnishings {
     floor: batch(horizontal, flooring, 1),
     cushion: batch(tinted(cushionGeometry()), solid, 128),
     screen: batch(vertical, display, 64),
-    glass: batch(vertical, glazing, 10),
+    glass: batch(vertical, glazing, 18),
     box: batch(cube, solid, 1024),
     round: batch(tinted(new THREE.CylinderGeometry(0.5, 0.5, 1, 16)), solid, 256),
     leaf: batch(tinted(frondGeometry()), foliage, 256),

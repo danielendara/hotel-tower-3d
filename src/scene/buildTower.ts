@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { TOWER_FLOORS } from '../data/tower-manifest';
 import { facadeGlassMaterial, shadowMaterial, windowLightMaterial } from './materials';
-import { footprint, GUEST_BAYS, PODIUM, SHAFT } from './footprint';
+import { footprint, GREASE, GUEST_BAYS, PODIUM, SHAFT } from './footprint';
 import type { TowerBounds } from './fitCamera';
 
 const STONE = 0xffebcb;
@@ -139,6 +139,15 @@ export function buildTower(): TowerBuildResult {
       }
     }
     if (roof) {
+      // Vertical discharge above the crown. Continue through the first
+      // screened plant tier, then expose the stack with an open bronze rim.
+      const { x, z, outletAboveRoof } = GREASE;
+      const rise = outletAboveRoof - 2.4;
+      trim.add(level, SLATE, x, top + 2.4 + rise / 2, z, .88, rise, .88);
+      for (const side of [-1, 1]) {
+        trim.add(level, BRONZE, x + side * .49, top + outletAboveRoof - .22, z, .1, .44, 1.08);
+        trim.add(level, BRONZE, x, top + outletAboveRoof - .22, z + side * .49, .88, .44, .1);
+      }
       // Stepped screen around the rooftop plant and lift overrun.
       for (let tier = 0; tier < 3; tier++) {
         const width = 22 - tier * 6;
@@ -217,7 +226,7 @@ export function buildTower(): TowerBuildResult {
   shadow.position.y = -1.26;
   root.add(shadow);
 
-  const box = new THREE.Box3(new THREE.Vector3(-38, -1.25, -33), new THREE.Vector3(38, top + 7.2, 33));
+  const box = new THREE.Box3(new THREE.Vector3(-38, -1.25, -33), new THREE.Vector3(38, top + GREASE.outletAboveRoof, 33));
   return {
     root, heightM: top, boundsRadius: box.getBoundingSphere(new THREE.Sphere()).radius,
     bounds: { box, heightM: top, maxFootprint: PODIUM.w },

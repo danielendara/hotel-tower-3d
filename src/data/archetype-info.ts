@@ -1,5 +1,6 @@
 // archetype-info.ts — Phase 2 presentation data keyed by locked archetype.
 // Rooms are theoretical key counts; features feed the floor info panel.
+import { roomPlan } from './room-plan';
 import type { ArchetypeId, FloorSpec } from './tower-manifest';
 
 export interface ArchetypeInfo {
@@ -19,7 +20,7 @@ export const ARCHETYPE_INFO: Record<ArchetypeId, ArchetypeInfo> = {
     name: 'Grand Lobby',
     description: 'Double-height arrival hall with mezzanine and lobby bar.',
     rooms: 0,
-    features: ['15 m garden pool', 'Self check-in kiosks', 'Backlit lobby bar'],
+    features: ['15 m garden pool', 'Self check-in kiosks', 'Nine-seat lobby bar'],
   },
   meeting: {
     id: 'meeting',
@@ -35,7 +36,7 @@ export const ARCHETYPE_INFO: Record<ArchetypeId, ArchetypeInfo> = {
     name: 'Spa, Yoga & Fitness',
     description: 'Amenities deck with yoga, spa treatment rooms and fitness hall.',
     rooms: 0,
-    features: ['Yoga studio · Pool on L1', 'Spa treatment rooms', 'Fitness studio and tea counter'],
+    features: ['Yoga studio · Pool on L1', 'Spa treatment rooms', 'Cardio and strength training'],
   },
   standardGuest: {
     id: 'standardGuest',
@@ -67,7 +68,7 @@ export const ARCHETYPE_INFO: Record<ArchetypeId, ArchetypeInfo> = {
     name: 'Signature Suites',
     description: 'Large suites with living rooms, dining and panoramic views.',
     rooms: 6,
-    features: ['6 suites per floor', 'Twin media walls', 'Spa baths and private dining'],
+    features: ['6 suites per floor', 'Family sofa beds', 'Spa baths and private dining'],
   },
   rooftop: {
     id: 'rooftop',
@@ -75,34 +76,42 @@ export const ARCHETYPE_INFO: Record<ArchetypeId, ArchetypeInfo> = {
     name: 'Rooftop Skyline Lounge',
     description: 'Open-air skyline lounge with bar, terrace and crown parapet.',
     rooms: 0,
-    features: ['Skyline bar', 'Planted terrace and fire pit', 'City viewing scopes'],
+    features: ['Skyline bar', 'Two fire pits and curved seating', 'City viewing scopes'],
   },
 };
 
 const MEZZANINE: ArchetypeInfo = {
   ...ARCHETYPE_INFO.lobby,
   name: 'Lobby Mezzanine',
-  features: ['Lounge seating', 'Cafe tables', 'Digital directories'],
+  features: ['Curved lounge seating', 'Cafe tables', 'Digital directories'],
 };
 
 const CONFERENCE: ArchetypeInfo = {
   ...ARCHETYPE_INFO.meeting,
   name: 'Meeting Rooms',
-  features: ['10 boardrooms', 'Conference displays', 'Tabletop controls'],
+  features: ['10 round and square meeting tables', 'Conference displays', 'Tabletop controls'],
 };
 
 const STEAKHOUSE: ArchetypeInfo = {
   id: 'amenity',
   code: 'ST',
   name: 'Ember XXV Steakhouse',
-  description: 'An open hearth and panoramic tables 90 m above the street.',
+  description: 'A glazed show kitchen and panoramic tables 90 m above the street.',
   rooms: 0,
-  features: ['Hotel guests and city diners welcome', 'Oak-fired ribeye at the chef’s counter', 'Piano lounge · Private dining for eight'],
+  features: ['Hotel guests and city diners welcome', 'Ribeye at the chef’s counter', 'Piano lounge · Two private dining tables'],
 };
 
 export function floorInfoFor(floor: FloorSpec): ArchetypeInfo {
   if (floor.hero === 'steakhouse') return STEAKHOUSE;
   if (floor.archetype === 'lobby' && !floor.hero) return MEZZANINE;
   if (floor.archetype === 'meeting' && !floor.hero) return CONFERENCE;
-  return ARCHETYPE_INFO[floor.archetype];
+  const info = ARCHETYPE_INFO[floor.archetype];
+  if (floor.archetype === 'standardGuest' || floor.archetype === 'club') {
+    const { twoBeds, links, type } = roomPlan(floor);
+    const doubles = twoBeds.length * 2;
+    const mix = `${info.rooms - doubles} king · ${doubles} ${type}` +
+      (links.length ? ` · ${links.length * 2} connecting pairs` : '');
+    return { ...info, features: [mix, ...info.features.slice(1)] };
+  }
+  return info;
 }

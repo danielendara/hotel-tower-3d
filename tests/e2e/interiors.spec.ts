@@ -19,10 +19,15 @@ test('details load once on selection and stay within budget across the hotel', a
   const slider = page.locator('#floor');
   await slider.fill('1');
   await page.waitForFunction(() => (window.__tower?.getStats().calls ?? 0) > 12);
-  for (const level of [1, 2, 3, 4, 5, 6, 12, 23, 25, 42, 47, 50]) {
+  for (const level of [1, 2, 3, 4, 5, 6, 12, 23, 25, 26, 39, 42, 47, 50]) {
     await slider.fill(String(level));
     const features = page.locator('#floor-features');
     await expect(features).toContainText('3 stairs · 4 guest lifts · 2 service lifts');
+    if (level === 12) await expect(features).toContainText('12 king · 4 twin · 4 connecting pairs');
+    if (level === 26) await expect(features).toContainText('8 king · 8 double queen · 4 connecting pairs');
+    if (level === 6 || level === 39) await expect(features).toContainText('Air handling plant');
+    if (level === 42) await expect(features).toContainText('8 king · 4 double queen · 4 connecting pairs');
+    if (level === 50) await expect(features).toContainText('Two fire pits');
     if (level === 1) await expect(features).toContainText('15 m garden pool');
     if (level === 5) await expect(features).toContainText('Yoga studio · Pool on L1');
     const { calls, triangles } = await page.evaluate(() => window.__tower!.getStats());

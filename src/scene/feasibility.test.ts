@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { floorInfoFor } from '../data/archetype-info';
 import { HERO_INTERIORS } from '../data/hero-interiors';
 import { TOWER_FLOORS } from '../data/tower-manifest';
-import { CORE_WIDTH, footprint, RISER, SERVICE, STAIRS, SWIM } from './footprint';
+import { CORE_WIDTH, footprint, GREASE, RISER, SERVICE, STAIRS, SWIM } from './footprint';
 import { furnishFloor } from './interiorPlan';
 
 const spine = [...STAIRS, SERVICE, RISER];
@@ -96,4 +96,51 @@ it('keeps the Ember XXV arrival, dining promenade and service routes open', () =
     check(x, z, w * c + d * s, d * c + w * s);
   });
   expect(collisions).toEqual([]);
+});
+
+it('stacks one separate grease enclosure from the kitchen through the roof with clear cleanout access', () => {
+  const { x, z, w, d } = GREASE;
+  expect(inSpine(x, z, w, d)).toBe(false);
+  for (const floor of TOWER_FLOORS) {
+    let shafts = 0, hatches = 0;
+    const conflicts: number[][] = [];
+    furnishFloor(floor, (kind, _, px, pz, width, depth, h, y = 0, angle = 0) => {
+      if (kind === 'box' && px === x && pz === z && width === w && depth === d) shafts++;
+      if (kind === 'box' && px === x && pz === z - d / 2 && h > 1) hatches++;
+      if (floor.level < 25 || y >= 2.1 || y + h < .15 || kind === 'shadow') return;
+      const c = Math.abs(Math.cos(angle)), s = Math.abs(Math.sin(angle));
+      if (Math.abs(px - x) < (width * c + depth * s + w) / 2 &&
+          Math.abs(pz - (z - d / 2 - .85)) < (depth * c + width * s + 1.3) / 2) {
+        conflicts.push([px, pz]);
+      }
+    });
+    expect(shafts, floor.label).toBe(floor.level >= 25 ? 1 : 0);
+    expect(hatches, floor.label).toBe(shafts);
+    expect(conflicts, floor.label).toEqual([]);
+  }
+});
+
+it('connects the capture hood to the riser above head height and buffers the rooms over it', () => {
+  const ducts: number[][] = [];
+  let sinks = 0, kings = 0;
+  furnishFloor(TOWER_FLOORS[24]!, (kind, _, x, z, w, d, h, bottom = 0) => {
+    if (kind === 'box' && bottom === 4.16 && h === .7) {
+      ducts.push([x - w / 2, x + w / 2, z - d / 2, z + d / 2].map(n => Math.round(n * 100)));
+    }
+  });
+  // Contiguous legs and elbow boxes in centimetres.
+  expect(ducts).toEqual(expect.arrayContaining([
+    [-42, 42, -1442, -1358], [-938, -42, -1442, -1358],
+    [-1022, -938, -1442, -1358], [-1022, -938, -1358, -267],
+    [-1022, -938, -267, -183],
+  ]));
+  furnishFloor(TOWER_FLOORS[25]!, (kind, _, x, z, w, d) => {
+    if (z >= 0 || Math.abs(x) > 5) return;
+    if (kind === 'round' && z === -12.67) sinks++;
+    if (kind === 'cushion' && w >= 2 && d >= 1) {
+      kings++;
+      expect(z - d / 2).toBeGreaterThan(-12.4);
+    }
+  });
+  expect([sinks, kings]).toEqual([2, 2]);
 });
