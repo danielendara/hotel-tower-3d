@@ -1,8 +1,26 @@
-# hotel-tower-3d
+# Hotel Tower 3D
 
-Interactive 3D exploded-view architectural maquette of a **theoretical** 50-floor high-rise hotel. Everything is procedural geometry: no real hotel brands, no copied floor plans, no downloaded textures, fonts or images. Vanilla Three.js plus a plain DOM HUD, shipped as a static Vite site with no backend.
+[![Stylized bronze and jade elevation of a 50-storey hotel with 586 rooms, a garden pool, a mid-tower steakhouse and a sky lounge](docs/tower.svg)](https://hotel-tower-3d.amplify.app/)
 
-**Live URL:** https://hotel-tower-3d.amplify.app (unlisted)
+**[Explore the hotel](https://hotel-tower-3d.amplify.app/) · [Start the guided tour](https://hotel-tower-3d.amplify.app/#mode=floor&floor=1&tour=1) · [Run locally](#local-development) · [Contribute](CONTRIBUTING.md)**
+
+Pull apart a fictional Art Deco hotel, slide out any of its 50 floors and look inside. The browser builds everything from the bronze façade to the cutlery with Three.js and TypeScript. The scene uses no downloaded models, textures or fonts.
+
+### Three ways to explore
+
+| View | What to look for |
+| --- | --- |
+| [Separate the tower](https://hotel-tower-3d.amplify.app/#mode=exploded&explode=0.8) | Drag the band slider to see where the podium gives way to guest rooms and where the suites step back. |
+| [Visit Ember XXV at dusk](https://hotel-tower-3d.amplify.app/#mode=floor&floor=25&light=dusk) | Follow the copper kitchen hood toward the service core. Go up one floor to see how two guest rooms adapt to the kitchen below. |
+| [Head to the roof](https://hotel-tower-3d.amplify.app/#mode=floor&floor=50&light=dusk) | Orbit around the angled bar, the two fire pits and the seats facing the skyline. |
+
+The interactive scene needs WebGL2. The [static view](https://hotel-tower-3d.amplify.app/?nowebgl=1) includes a tower illustration and all 50 floor descriptions.
+
+## How the hotel evolved
+
+Daniel Endara designed the hotel and built it with help from AI coding assistants. The design grew through repeated walkthroughs. Moving the pool to ground level freed the wellness floor for a larger gym. Widening the tower created room for service lifts, stairs and more varied guest rooms. Putting a restaurant halfway up raised a different question. What happens to the bedrooms above its kitchen?
+
+The [design audit](FEASIBILITY.md) records those decisions and the engineering questions still open. The [release notes](CHANGELOG.md) summarize the first public release candidate.
 
 ## Features
 
@@ -70,19 +88,41 @@ Every 3D action also has a DOM control in the HUD: Overview / Exploded buttons, 
 
 ## Local development
 
+Use npm and a current Node.js 22 release to match [CI](.github/workflows/ci.yml). No cloud account, API keys or environment file are needed.
+
 ```bash
+git clone https://github.com/danielendara/hotel-tower-3d.git
+cd hotel-tower-3d
 npm ci
-npm run dev           # Vite dev server (default port 5173)
-npm run build         # typecheck + production build into dist/
-npm run preview       # serve dist/ (Playwright uses http://127.0.0.1:4173)
-npm run typecheck
-npm run lint          # ESLint + scripts/lint.mjs (CSP / no inline code / amplify.jsonc shape)
-npm test              # Vitest unit tests
-npm run check:bundle  # gzip budgets against dist/ (run after build)
-npm run verify        # typecheck + lint + unit tests + build + bundle budgets
-npx playwright install chromium   # once
-npm run test:e2e      # Playwright, desktop 1440x900 + mobile 390x844 (SwiftShader WebGL)
+npm run dev
 ```
+
+Open the URL printed by Vite, usually [localhost:5173](http://localhost:5173/). Select **Exploded**, then click a plate or use the floor slider. For a small first edit, change the room mix in [room-plan.ts](src/data/room-plan.ts) and inspect floors 12 and 26.
+
+| Command | Purpose |
+| --- | --- |
+| `npm run verify` | Run type checks, lint, unit tests, the production build, gzip budgets and license checks |
+| `npm run build` | Build the static site and both license notices into `dist/` |
+| `npm run preview` | [Preview the production build](https://vite.dev/guide/static-deploy.html) locally |
+| `npx playwright install chromium` | Install the test browser once |
+| `npm run test:e2e` | Exercise desktop and mobile views with [Playwright](https://playwright.dev/docs/running-tests) |
+
+Stop any existing preview on port 4173 before running browser tests. See [Contributing](CONTRIBUTING.md) for focused checks and review guidance.
+
+## Hosting your own copy
+
+Serve the contents of `dist/` at the root of a static site. The floor, lighting and tour state live in the URL fragment, so deep links all request the same HTML page.
+
+For AWS Amplify Hosting, use your own fork and follow the [GitHub connection guide](https://docs.aws.amazon.com/amplify/hosting/userguide/setting-up-GitHub-access.html). Select your deployment branch and confirm the settings in [amplify.jsonc](amplify.jsonc).
+
+| Setting | Value |
+| --- | --- |
+| Project root | Repository root |
+| Install | `npm ci` |
+| Build | `npm run build` |
+| Output directory | `dist` |
+
+After deployment, open `/#mode=floor&floor=25&light=dusk` on your host and refresh it. Check that the restaurant loads and that `/THREE-LICENSE.txt` is served as text. This repository uses Amplify for production on `main` and branch previews. A fork has its own hosting configuration.
 
 ## Architecture
 
@@ -92,9 +132,10 @@ npm run test:e2e      # Playwright, desktop 1440x900 + mobile 390x844 (SwiftShad
 - `src/ui/`: keyboard navigation, `announce` (live-region text), `sheet` (bottom-sheet geometry), `fallback` (static view).
 - Pure, unit-tested state: `mode-state.ts` (view reducer and hash codec), `scene-state.ts` (lighting and tour hash), `tour.ts` (tour reducer).
 - `src/main.ts` wires state, scene and the DOM HUD together; `index.html` and `src/styles.css` hold the markup and styles.
-- Static hosting through AWS Amplify (`amplify.jsonc`); production auto-deploys to https://hotel-tower-3d.amplify.app on every push to main; other branches build to the preview environment.
 
 ## Security and privacy
+
+See [Security](SECURITY.md) for private reporting guidance.
 
 - Strict `<meta>` Content-Security-Policy: `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'`. No inline scripts or styles, no `unsafe-inline` / `unsafe-eval`.
 - No cookies, analytics or third-party requests; every request is same-origin.
@@ -113,4 +154,4 @@ npm run test:e2e      # Playwright, desktop 1440x900 + mobile 390x844 (SwiftShad
 
 ## License
 
-MIT, see `LICENSE`. Third-party notices: `THIRD_PARTY_NOTICES.md`.
+[MIT](LICENSE) © 2026 Daniel Endara. See [third-party notices](THIRD_PARTY_NOTICES.md) for Three.js attribution.
