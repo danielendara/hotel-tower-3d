@@ -1,5 +1,5 @@
 // tour.ts — Phase 3 Guided Hero Tour state machine (pure, no DOM / Three.js).
-// Six stops in HERO_INTERIORS order. The tour never auto-advances: every step
+// Seven stops in HERO_INTERIORS order. The tour never auto-advances: every step
 // is a user action, so prefers-reduced-motion needs no special casing here.
 import { HERO_INTERIORS, HERO_STOP_COUNT, type HeroInteriorSpec } from './data/hero-interiors';
 
