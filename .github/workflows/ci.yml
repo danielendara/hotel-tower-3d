@@ -31,7 +31,7 @@ jobs:
         run: npm run lint
 
       - name: Unit tests
-        run: npm test
+        run: npm test && npm run test:scripts
 
       - name: Build
         run: npm run build
