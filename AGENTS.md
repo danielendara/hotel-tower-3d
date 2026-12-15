@@ -42,7 +42,7 @@ Size budgets run in `npm run verify` and CI. Draw-call, triangle, DPR and idle b
 
 ## Verification
 
-- `npm run verify` chains, fail-fast: `typecheck` (`tsc --noEmit`) → `lint` (`eslint .` then `node scripts/lint.mjs`) → `test` (`vitest run`, `src/**/*.test.ts`) → `build` (`tsc --noEmit && vite build` into `dist/`) → `check:bundle` (`node scripts/check-bundle.mjs`). It must pass before you push.
+- `npm run verify` chains, fail-fast: `typecheck` (`tsc --noEmit`) → `lint` (`eslint .` then `node scripts/lint.mjs`) → `test` (`vitest run`, `src/**/*.test.ts`) → `test:scripts` (`node --test scripts/pr-body-check.spec.mjs`, the PR body lint) → `build` (`tsc --noEmit && vite build` into `dist/`) → `check:bundle` (`node scripts/check-bundle.mjs`). It must pass before you push.
 - `npm run test:e2e` runs Playwright (`playwright.config.ts`): projects `chromium` (1440×900) and `mobile` (Pixel 7, 390×844), WebGL through SwiftShader. It builds and serves on `http://127.0.0.1:4173` by itself. Install the browser once with `npx playwright install chromium` (CI uses `npx playwright install chromium --with-deps`). Run it for any scene or UI change.
 - CI (`.github/workflows/ci.yml`, on push to `main` and on every pull request): `npm ci`, typecheck, lint, unit tests, build, bundle budget, Playwright, gitleaks. After pushing, read `gh pr checks`.
 - Unit tests sit next to their sources as `*.test.ts`. E2E specs live in `tests/e2e/*.spec.ts`.
