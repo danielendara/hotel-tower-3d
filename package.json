@@ -15,7 +15,8 @@
     "test:watch": "vitest",
     "check:bundle": "node scripts/check-bundle.mjs && node scripts/licenses.mjs --check",
     "test:e2e": "playwright test",
-    "verify": "npm run typecheck && npm run lint && npm run test && npm run build && npm run check:bundle"
+    "test:scripts": "node --test scripts/pr-body-check.spec.mjs",
+    "verify": "npm run typecheck && npm run lint && npm run test && npm run test:scripts && npm run build && npm run check:bundle"
   },
   "dependencies": {
     "three": "^0.170.0"
