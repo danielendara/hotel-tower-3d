@@ -19,13 +19,13 @@
     "verify": "npm run typecheck && npm run lint && npm run test && npm run test:scripts && npm run build && npm run check:bundle"
   },
   "dependencies": {
-    "three": "^0.170.0"
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.49.1",
     "@types/node": "^26.6.12",
-    "@types/three": "^0.170.0",
+    "@types/three": "^0.187.0",
     "eslint": "^10.16.0",
     "globals": "^17.15.0",
     "typescript": "^5.7.2",
