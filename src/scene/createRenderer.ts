@@ -176,8 +176,13 @@ export function createRenderer(canvas: HTMLCanvasElement): RendererContext {
       const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : [];
       for (const m of mats) m.dispose();
       if (o instanceof THREE.InstancedMesh) o.dispose();
-      const light = o as THREE.Light;
-      light.shadow?.dispose();
+      if (
+        o instanceof THREE.DirectionalLight ||
+        o instanceof THREE.SpotLight ||
+        o instanceof THREE.PointLight
+      ) {
+        o.shadow.dispose();
+      }
     });
     // Also removes the old renderer's canvas listeners.
     renderer.dispose();
