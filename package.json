@@ -9,12 +9,13 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node scripts/licenses.mjs",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p fuzz/tsconfig.json",
     "lint": "eslint . && node scripts/lint.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "check:bundle": "node scripts/check-bundle.mjs && node scripts/licenses.mjs --check",
     "test:e2e": "playwright test",
+    "fuzz": "node scripts/fuzz.mjs",
     "test:scripts": "node --test scripts/pr-body-check.spec.mjs",
     "verify": "npm run typecheck && npm run lint && npm run test && npm run test:scripts && npm run build && npm run check:bundle"
   },
@@ -22,6 +23,7 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@antithesishq/bombadil": "0.9.0",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.49.1",
     "@types/node": "^26.6.12",
