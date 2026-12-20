@@ -14,3 +14,6 @@ playwright/.cache/
 *.png
 !tests/**/*.png
 .DS_Store
+
+# Local Bombadil fuzz traces (npm run fuzz)
+fuzz-out/

@@ -20,6 +20,7 @@ Keep scene geometry procedural. Reuse instance batches for repeated pieces and k
 1. Work on a branch from current `main`. Keep the change focused and add tests alongside the behavior it covers.
 2. Run `npm run verify`. For a focused test, try `npm test -- src/scene/room-plan.test.ts`.
 3. For scene or UI changes, run `npx playwright install chromium` once, then `npm run test:e2e`. Stop any existing preview on port 4173 first.
+5. Optional: `npm run fuzz` builds the site, serves `dist/` on a free `127.0.0.1` port and lets [Bombadil](https://github.com/antithesishq/bombadil) click through it for 60 seconds (`npm run fuzz -- 2m` for longer) against the HUD properties in `fuzz/properties.ts`. It is local and on demand, never part of `verify` or CI. It needs Chrome or Chromium (set `CHROME` to override the path), blocks the browser from every non-loopback host, and writes traces to the gitignored `fuzz-out/`.
 4. Compare the same view on both revisions. Try `/?debug=1#mode=floor&floor=25&light=dusk` and inspect `window.__tower.getStats()` in the browser console. Check the [budgets](README.md#budgets), keyboard navigation and reduced motion.
 
 ## Opening a pull request

@@ -106,6 +106,7 @@ Open the URL printed by Vite, usually [localhost:5173](http://localhost:5173/). 
 | `npm run preview` | [Preview the production build](https://vite.dev/guide/static-deploy.html) locally |
 | `npx playwright install chromium` | Install the test browser once |
 | `npm run test:e2e` | Exercise desktop and mobile views with [Playwright](https://playwright.dev/docs/running-tests) |
+| `npm run fuzz` | Optional, local only: fuzz the HUD with [Bombadil](https://github.com/antithesishq/bombadil) for 60 seconds (`npm run fuzz -- 90s` to change it). Needs Chrome or Chromium; set `CHROME` to its path if it is not found. Not part of `verify` or CI |
 
 Stop any existing preview on port 4173 before running browser tests. See [Contributing](CONTRIBUTING.md) for focused checks and review guidance.
 
