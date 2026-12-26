@@ -107,7 +107,7 @@ Before/after performance numbers come from interleaved runs. Screenshots are git
 
 ## Gotchas
 
-- `vite build` prints a "Some chunks are larger than 500 kB after minification" warning for the single JS chunk (about 549 kB raw, about 145 kB gzip). It is a warning, not a failure. The enforced budget is the gzip limit in `check-bundle.mjs`.
+- The app and Three.js load as separate JS chunks so app-only edits can leave the Three.js URL unchanged. Furnishings load when a floor opens. The Three.js chunk (about 563 kB raw) triggers the 500 kB build warning. `check-bundle.mjs` enforces the gzip budget across all chunks.
 - `check:bundle` reads `dist/`, so run `npm run build` first (`verify` does this for you).
 - `ci.yml` has no path filters, so docs-only PRs run the full pipeline, Playwright and gitleaks included.
 - The Playwright web server reuses an existing server on port 4173 outside CI. A stale `npm run preview` there means e2e tests old code.
