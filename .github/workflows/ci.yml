@@ -8,8 +8,14 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request replaces its run. Each push to main gets its own group, so those
+# runs are never cancelled, not even while queued.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  verify:
+  checks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -39,12 +45,6 @@ jobs:
       - name: Bundle budget
         run: npm run check:bundle
 
-      - name: Install Playwright browsers
-        run: npx playwright install chromium --with-deps
-
-      - name: Playwright smoke
-        run: npm run test:e2e
-
       - name: Gitleaks (pinned binary, full history)
         run: |
           set -euo pipefail
@@ -56,3 +56,43 @@ jobs:
           tar -xzf "$tarball" gitleaks
           chmod +x gitleaks
           ./gitleaks detect --source . --redact --verbose
+
+  e2e:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install chromium --with-deps --only-shell
+
+      - name: Playwright smoke
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/3
+
+  # Branch protection requires a check named `verify`. GitHub counts a skipped required job as
+  # passing, so this one always runs and fails unless every job it needs succeeded. List every
+  # other job in `needs`.
+  verify:
+    needs: [checks, e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every job to succeed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "job results: $RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = success ] || exit 1
+          done
