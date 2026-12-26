@@ -42,6 +42,10 @@ Size budgets run in `npm run verify` and CI. Draw-call, triangle, DPR and idle b
 
 ## Verification
 
+After each edit, run `npm run typecheck && npm run lint && npm test`. For scene or UI work, then run the one Playwright spec that covers the change, for example `npm run test:e2e -- tests/e2e/interiors.spec.ts` for floor details.
+
+Before finishing, run `npm run verify`. For scene or UI changes, also run the full `npm run test:e2e` suite.
+
 - `npm run verify` chains, fail-fast: `typecheck` (`tsc --noEmit`) → `lint` (`oxlint .` then `node scripts/lint.mjs`) → `test` (`vitest run`, `src/**/*.test.ts`) → `test:scripts` (`node --test scripts/pr-body-check.spec.mjs`, the PR body lint) → `build` (`tsc --noEmit && vite build` into `dist/`) → `check:bundle` (`node scripts/check-bundle.mjs`). It must pass before you push.
 - `npm run test:e2e` runs Playwright (`playwright.config.ts`): projects `chromium` (1440×900) and `mobile` (Pixel 7, 390×844), WebGL through SwiftShader. It builds and serves on `http://127.0.0.1:4173` by itself. Install the browser once with `npx playwright install chromium` (CI uses `npx playwright install chromium --with-deps --only-shell`). Run it for any scene or UI change.
 - CI (`.github/workflows/ci.yml`, on push to `main` and on every pull request): job `checks` runs `npm ci`, typecheck, lint, unit tests, build, bundle budget and gitleaks; job `e2e` runs Playwright in 3 shards with 2 workers each; job `verify`, the check branch protection requires, fails unless every job in its `needs` succeeded, so add any new job there. A newer push cancels a pull request's older run; runs on `main` are never cancelled. After pushing, read `gh pr checks`.
@@ -107,7 +111,7 @@ Before/after performance numbers come from interleaved runs. Screenshots are git
 
 ## Gotchas
 
-- The app and Three.js load as separate JS chunks so app-only edits can leave the Three.js URL unchanged. Furnishings load when a floor opens. The Three.js chunk (about 563 kB raw) triggers the 500 kB build warning. `check-bundle.mjs` enforces the gzip budget across all chunks.
+- The production build emits three JS files (approximate raw sizes). The app (61.4 kB) and Three.js (562.7 kB) load initially, so app-only edits can leave the Three.js URL unchanged. Furnishings (32.2 kB) load when a floor opens. Three.js triggers the 500 kB build warning. `check-bundle.mjs` enforces the gzip budget across all chunks.
 - `check:bundle` reads `dist/`, so run `npm run build` first (`verify` does this for you).
 - `ci.yml` has no path filters, so docs-only PRs run the full pipeline, Playwright and gitleaks included.
 - The Playwright web server reuses an existing server on port 4173 outside CI. A stale `npm run preview` there means e2e tests old code.
