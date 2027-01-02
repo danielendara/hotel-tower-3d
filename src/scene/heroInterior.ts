@@ -72,10 +72,31 @@ export interface HeroLabelAnchor {
   world: THREE.Vector3;
 }
 
-/** Compensate for the cool dusk sky inside the lit hotel without adding a light per room. */
+const interiorGains = new WeakMap<THREE.Material, THREE.Vector3>();
+
+/**
+ * Compensate for the cool dusk sky inside the lit hotel without adding a light per room.
+ * The gain scales reflected diffuse light only: albedo above 1 would blow out the specular term.
+ */
 export function setInteriorLight(material: THREE.MeshStandardMaterial, dusk: boolean) {
-  if (dusk) material.color.setRGB(1.75, 2.72, 3.24);
-  else material.color.setRGB(1, 1, 1);
+  let gain = interiorGains.get(material);
+  if (!gain) {
+    const uniform = { value: new THREE.Vector3(1, 1, 1) };
+    gain = uniform.value;
+    interiorGains.set(material, gain);
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.interiorGain = uniform;
+      shader.fragmentShader = `uniform vec3 interiorGain;\n${shader.fragmentShader.replace(
+        '#include <aomap_fragment>',
+        `#include <aomap_fragment>
+        reflectedLight.directDiffuse *= interiorGain;
+        reflectedLight.indirectDiffuse *= interiorGain;`,
+      )}`;
+    };
+    material.needsUpdate = true;
+  }
+  if (dusk) gain.set(1.75, 2.72, 3.24);
+  else gain.set(1, 1, 1);
 }
 
 export interface HeroInterior {
