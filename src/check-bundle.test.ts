@@ -24,8 +24,32 @@ afterEach(() => {
 });
 
 describe('check:bundle gate', () => {
+  const app = {
+    'index.html': Buffer.from('<script type="module" crossorigin src="/assets/app.js"></script>'),
+    'assets/app.js': randomBytes(1024),
+  };
+  const split = { ...app, 'assets/three-a.js': randomBytes(1024) };
+
+  it('requires exactly one Three.js chunk', () => {
+    const missing = runWith(app);
+    expect(missing.status).toBe(1);
+    expect(missing.out).toContain('found 0');
+    const duplicate = runWith({ ...split, 'assets/three-b.js': randomBytes(1024) });
+    expect(duplicate.status).toBe(1);
+    expect(duplicate.out).toContain('found 2');
+  });
+
+  it.each([
+    ['assets/app.js', 24_700],
+    ['assets/three-a.js', 145_000],
+  ] as const)('enforces the gzip limit for %s', (file, limit) => {
+    const r = runWith({ ...split, [file]: randomBytes(limit + 1024) });
+    expect(r.status).toBe(1);
+    expect(r.out).toContain(`${limit} B`);
+  });
+
   it('passes a small bundle', () => {
-    const r = runWith({ 'assets/app.js': randomBytes(50 * 1024) });
+    const r = runWith({ ...split, 'assets/lazy.js': randomBytes(50 * 1024) });
     expect(r.status).toBe(0);
     expect(r.out).toContain('PASS');
   });

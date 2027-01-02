@@ -1,8 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 const DIST = 'dist';
+const MAX_APP_GZIP = 24_700; // 23,753 B gzip at 6b529eb + 4%, rounded down to 100 B
+const MAX_THREE_GZIP = 145_000; // 139,875 B gzip at 6b529eb + 4%, rounded down to 1,000 B
 const MAX_JS_GZIP = 300 * 1024;
 const MAX_TOTAL_GZIP = 2 * 1024 * 1024;
 
@@ -24,17 +26,31 @@ function walk(dir) {
   return files;
 }
 
+function checkFile(file, size, limit) {
+  const measurement = `${file} gzip: ${size === undefined ? 'unavailable' : size + ' B'} (limit ${limit} B)`;
+  if (size === undefined || size > limit) {
+    console.error(`FAIL: ${measurement}`);
+    process.exitCode = 1;
+  } else {
+    console.log(measurement);
+  }
+}
+
 function main() {
   let jsGzip = 0;
   let totalGzip = 0;
+  const jsSizes = new Map();
+  let html = '';
 
   const allFiles = walk(DIST);
   for (const file of allFiles) {
     const buf = readFileSync(file);
+    if (file === join(DIST, 'index.html')) html = buf.toString();
     const gz = gzipSize(buf);
     totalGzip += gz;
     if (file.endsWith('.js')) {
       jsGzip += gz;
+      jsSizes.set(file, gz);
     }
   }
 
@@ -42,6 +58,21 @@ function main() {
 
   console.log(`JS gzip total: ${kb(jsGzip)} (budget < ${kb(MAX_JS_GZIP)})`);
   console.log(`All assets gzip: ${kb(totalGzip)} (budget < ${kb(MAX_TOTAL_GZIP)})`);
+
+  const moduleTag = html.match(/<script\b(?=[^>]*\stype=["']module["'])[^>]*>/i)?.[0];
+  const src = moduleTag?.match(/\ssrc=["']([^"']+)["']/i)?.[1];
+  const app = src ? join(DIST, src) : 'dist/index.html module script src';
+  checkFile(app, jsSizes.get(app), MAX_APP_GZIP);
+
+  const threeFiles = [...jsSizes.keys()].filter(
+    (file) => dirname(file) === join(DIST, 'assets') && /^three-.*\.js$/.test(basename(file)),
+  );
+  if (threeFiles.length !== 1) {
+    console.error(`FAIL: expected exactly one dist/assets/three-*.js, found ${threeFiles.length}`);
+    process.exitCode = 1;
+  }
+  if (!threeFiles.length) checkFile('dist/assets/three-*.js', undefined, MAX_THREE_GZIP);
+  for (const file of threeFiles) checkFile(file, jsSizes.get(file), MAX_THREE_GZIP);
 
   if (jsGzip >= MAX_JS_GZIP) {
     console.error('FAIL: JS gzip exceeds budget');
@@ -51,7 +82,7 @@ function main() {
     console.error('FAIL: total gzip exceeds budget');
     process.exit(1);
   }
-  console.log('PASS: bundle within budget');
+  if (!process.exitCode) console.log('PASS: bundle within budget');
 }
 
 main();
