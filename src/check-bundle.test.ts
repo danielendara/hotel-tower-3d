@@ -40,8 +40,8 @@ describe('check:bundle gate', () => {
   });
 
   it.each([
-    ['assets/app.js', 24_500],
-    ['assets/three-a.js', 142_000],
+    ['assets/app.js', 24_700],
+    ['assets/three-a.js', 145_000],
   ] as const)('enforces the gzip limit for %s', (file, limit) => {
     const r = runWith({ ...split, [file]: randomBytes(limit + 1024) });
     expect(r.status).toBe(1);

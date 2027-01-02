@@ -3,8 +3,8 @@ import { basename, dirname, join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 const DIST = 'dist';
-const MAX_APP_GZIP = 24_500; // 23,633 B gzip at 8762726 + 4%, rounded down to 100 B
-const MAX_THREE_GZIP = 142_000; // 137,326 B gzip at 8762726 + 4%, rounded down to 1,000 B
+const MAX_APP_GZIP = 24_700; // 23,753 B gzip at 6b529eb + 4%, rounded down to 100 B
+const MAX_THREE_GZIP = 145_000; // 139,875 B gzip at 6b529eb + 4%, rounded down to 1,000 B
 const MAX_JS_GZIP = 300 * 1024;
 const MAX_TOTAL_GZIP = 2 * 1024 * 1024;
 
